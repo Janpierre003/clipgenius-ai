@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClipGenius AI — Turn long videos into viral clips</title>
+<style>
+:root{color-scheme:dark;--bg:#090b14;--panel:#121728;--muted:#a6afc4;--accent:#8b5cf6;--cyan:#22d3ee}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;background:radial-gradient(circle at 80% 0,#22204a 0,transparent 32%),var(--bg);color:#f8fafc}
+nav{max-width:1100px;margin:auto;padding:24px;display:flex;justify-content:space-between;align-items:center}.logo{font-weight:800;font-size:1.2rem}.logo span{color:var(--cyan)}
+main{max-width:1000px;margin:60px auto;padding:24px;text-align:center}.tag{color:var(--cyan);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:.78rem}
+h1{font-size:clamp(2.5rem,7vw,5rem);line-height:1.04;margin:18px 0}h1 em{font-style:normal;background:linear-gradient(90deg,var(--cyan),#a78bfa);background-clip:text;color:transparent}
+.sub{color:var(--muted);max-width:650px;margin:0 auto 34px;font-size:1.1rem}
+.panel{background:rgba(18,23,40,.9);border:1px solid #303852;border-radius:22px;padding:28px;max-width:680px;margin:30px auto;text-align:left;box-shadow:0 20px 70px #0006}
+.drop{border:1.5px dashed #596581;border-radius:16px;padding:35px 20px;text-align:center;background:#0c1222}
+input{display:block;margin:18px auto;color:var(--muted);max-width:100%}button{border:0;border-radius:12px;padding:13px 22px;background:linear-gradient(90deg,#7c3aed,#0891b2);color:white;font-weight:750;font-size:1rem;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.center{text-align:center;margin-top:20px}.hint{font-size:.85rem;color:var(--muted);margin-top:12px}#status{color:var(--cyan);min-height:24px;margin-top:16px}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-top:55px;text-align:left}.feature{background:#11182a;border:1px solid #28334b;border-radius:16px;padding:20px}.feature b{display:block;margin-bottom:6px}.feature p{color:var(--muted);font-size:.9rem;margin:0}
+footer{text-align:center;color:#778198;padding:35px}
+</style></head>
+<body>
+<nav><div class="logo">✦ ClipGenius<span> AI</span></div><div class="tag">Create smarter</div></nav>
+<main>
+<div class="tag">Your content, reimagined</div>
+<h1>Turn long videos into<br><em>short-form magic.</em></h1>
+<p class="sub">Upload a video and prepare it for TikTok, YouTube Shorts, and Instagram Reels. Spend less time editing and more time creating.</p>
+<section class="panel">
+<h2>Start with your video</h2>
+<div class="drop"><div style="font-size:2rem">⬆</div><strong>Choose a video to upload</strong><p class="hint">MP4, MOV, MKV or WEBM</p><input id="video" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm"></div>
+<div class="center"><button id="upload">Upload video</button><div id="status" role="status"></div><p class="hint">This starter version stores your upload. Automatic AI highlight selection and clip rendering still need to be connected.</p></div>
+</section>
+<div class="features">
+<div class="feature"><b>✂️ Short-form workflow</b><p>Designed around vertical social video formats.</p></div>
+<div class="feature"><b>⚡ Simple uploads</b><p>Get your source video into the ClipGenius workspace.</p></div>
+<div class="feature"><b>🤖 AI-ready foundation</b><p>Backend endpoint ready for a highlight-detection integration.</p></div>
+</div>
+</main><footer>© 2026 ClipGenius AI</footer>
+<script>
+const button=document.querySelector('#upload'), fileInput=document.querySelector('#video'), status=document.querySelector('#status');
+button.addEventListener('click',async()=>{const file=fileInput.files[0];if(!file){status.textContent='Please choose a video first.';return}
+button.disabled=true;status.textContent='Uploading…';
+try{const data=new FormData();data.append('video',file);const response=await fetch('/api/upload',{method:'POST',body:data});const result=await response.json();if(!response.ok)throw new Error(result.detail||'Upload failed');status.textContent='Upload complete! Your video is ready for the next processing integration.'}
+catch(error){status.textContent=error.message}finally{button.disabled=false}});
+</script></body></html>
