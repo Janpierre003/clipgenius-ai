@@ -1,43 +1,67 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ClipGenius AI — Turn long videos into viral clips</title>
-<style>
-:root{color-scheme:dark;--bg:#090b14;--panel:#121728;--muted:#a6afc4;--accent:#8b5cf6;--cyan:#22d3ee}
-*{box-sizing:border-box}body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;background:radial-gradient(circle at 80% 0,#22204a 0,transparent 32%),var(--bg);color:#f8fafc}
-nav{max-width:1100px;margin:auto;padding:24px;display:flex;justify-content:space-between;align-items:center}.logo{font-weight:800;font-size:1.2rem}.logo span{color:var(--cyan)}
-main{max-width:1000px;margin:60px auto;padding:24px;text-align:center}.tag{color:var(--cyan);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:.78rem}
-h1{font-size:clamp(2.5rem,7vw,5rem);line-height:1.04;margin:18px 0}h1 em{font-style:normal;background:linear-gradient(90deg,var(--cyan),#a78bfa);background-clip:text;color:transparent}
-.sub{color:var(--muted);max-width:650px;margin:0 auto 34px;font-size:1.1rem}
-.panel{background:rgba(18,23,40,.9);border:1px solid #303852;border-radius:22px;padding:28px;max-width:680px;margin:30px auto;text-align:left;box-shadow:0 20px 70px #0006}
-.drop{border:1.5px dashed #596581;border-radius:16px;padding:35px 20px;text-align:center;background:#0c1222}
-input{display:block;margin:18px auto;color:var(--muted);max-width:100%}button{border:0;border-radius:12px;padding:13px 22px;background:linear-gradient(90deg,#7c3aed,#0891b2);color:white;font-weight:750;font-size:1rem;cursor:pointer}
-button:disabled{opacity:.5;cursor:wait}.center{text-align:center;margin-top:20px}.hint{font-size:.85rem;color:var(--muted);margin-top:12px}#status{color:var(--cyan);min-height:24px;margin-top:16px}
-.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-top:55px;text-align:left}.feature{background:#11182a;border:1px solid #28334b;border-radius:16px;padding:20px}.feature b{display:block;margin-bottom:6px}.feature p{color:var(--muted);font-size:.9rem;margin:0}
-footer{text-align:center;color:#778198;padding:35px}
-</style></head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClipGenius AI — Turn long videos into viral clips</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080b14;--panel:#111827;--line:#263247;--muted:#9aa8bd;--accent:#7c5cff;--cyan:#22d3ee}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -20%,#20204b 0,#080b14 48%);color:#f8fafc;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    main{width:min(920px,92vw);margin:56px auto;padding-bottom:48px}.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;letter-spacing:.2px}
+    .logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--cyan));font-size:22px}
+    h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:48px 0 14px;letter-spacing:-1.8px}h1 span{background:linear-gradient(90deg,#a78bfa,#67e8f9);-webkit-background-clip:text;color:transparent}
+    .sub{color:var(--muted);font-size:18px;max-width:650px}.panel{margin-top:34px;background:rgba(17,24,39,.9);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 22px 70px #0005}
+    .tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}.tab{border:1px solid var(--line);border-radius:12px;padding:11px 16px;background:#0b1220;color:#dbeafe;font-weight:650;cursor:pointer}.tab.active{background:#292052;border-color:#8b75ff}
+    label{display:block;font-weight:700;margin:18px 0 8px}input,select{width:100%;border:1px solid #334155;border-radius:12px;background:#080f1d;color:#fff;padding:15px;font:inherit;outline:none}input:focus,select:focus{border-color:#8b75ff}
+    .hint{color:var(--muted);font-size:13px;margin-top:7px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.platforms{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chip{font-size:13px;color:#d5def0;border:1px solid #334155;border-radius:99px;padding:6px 10px}
+    .primary{margin-top:24px;width:100%;border:0;border-radius:13px;padding:16px;background:linear-gradient(90deg,#7657ff,#4b9fff);color:white;font-weight:800;font-size:16px;cursor:pointer}.notice{margin-top:16px;padding:13px 15px;border-radius:12px;background:#0b1424;color:#aab9ce;font-size:13px;border:1px solid #25334a}
+    #fileInput{padding:12px}#status{margin-top:14px;color:#c4b5fd;min-height:24px}
+    @media(max-width:600px){main{margin:30px auto}.panel{padding:18px}.grid{grid-template-columns:1fr}h1{margin-top:36px}}
+  </style>
+</head>
 <body>
-<nav><div class="logo">✦ ClipGenius<span> AI</span></div><div class="tag">Create smarter</div></nav>
 <main>
-<div class="tag">Your content, reimagined</div>
-<h1>Turn long videos into<br><em>short-form magic.</em></h1>
-<p class="sub">Upload a video and prepare it for TikTok, YouTube Shorts, and Instagram Reels. Spend less time editing and more time creating.</p>
-<section class="panel">
-<h2>Start with your video</h2>
-<div class="drop"><div style="font-size:2rem">⬆</div><strong>Choose a video to upload</strong><p class="hint">MP4, MOV, MKV or WEBM</p><input id="video" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm"></div>
-<div class="center"><button id="upload">Upload video</button><div id="status" role="status"></div><p class="hint">This starter version stores your upload. Automatic AI highlight selection and clip rendering still need to be connected.</p></div>
-</section>
-<div class="features">
-<div class="feature"><b>✂️ Short-form workflow</b><p>Designed around vertical social video formats.</p></div>
-<div class="feature"><b>⚡ Simple uploads</b><p>Get your source video into the ClipGenius workspace.</p></div>
-<div class="feature"><b>🤖 AI-ready foundation</b><p>Backend endpoint ready for a highlight-detection integration.</p></div>
-</div>
-</main><footer>© 2026 ClipGenius AI</footer>
+  <div class="brand"><div class="logo">✂</div> ClipGenius AI</div>
+  <h1>Turn long videos into <span>short clips.</span></h1>
+  <p class="sub">Choose a video, set your clip preferences, and get ready to create content for Shorts, TikTok and Reels.</p>
+  <section class="panel">
+    <div class="tabs">
+      <button class="tab active" id="uploadTab" type="button">Upload a video</button>
+      <button class="tab" id="urlTab" type="button">Paste a video URL</button>
+    </div>
+    <div id="uploadPanel">
+      <label for="fileInput">Choose your video file</label>
+      <input id="fileInput" type="file" accept="video/*">
+      <p class="hint">MP4, MOV, MKV and WEBM are common formats. Large uploads will need a processing/storage service in the next stage.</p>
+    </div>
+    <div id="urlPanel" hidden>
+      <label for="videoUrl">Video URL</label>
+      <input id="videoUrl" type="url" placeholder="Paste a supported video link here">
+      <p class="hint">Platform links may require an official integration or an accessible source. Private or protected videos may not be available.</p>
+    </div>
+    <div class="grid">
+      <div><label for="clipCount">Number of clips</label><select id="clipCount"><option>3</option><option selected>5</option><option>10</option><option>20</option></select></div>
+      <div><label for="clipLength">Length of each clip</label><select id="clipLength"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option><option value="custom">Custom length (coming next)</option></select></div>
+    </div>
+    <label>Planned source support</label>
+    <div class="platforms"><span class="chip">YouTube</span><span class="chip">TikTok</span><span class="chip">Instagram</span><span class="chip">Facebook</span><span class="chip">Twitch</span><span class="chip">Kick</span><span class="chip">Direct video URL</span></div>
+    <button class="primary" id="startButton" type="button">Prepare my clips</button>
+    <div id="status" role="status"></div>
+    <div class="notice">Stage 1 preview: this page collects your preferences. The AI highlight detection, video fetching, captions and clip rendering engine have not been connected yet.</div>
+  </section>
+</main>
 <script>
-const button=document.querySelector('#upload'), fileInput=document.querySelector('#video'), status=document.querySelector('#status');
-button.addEventListener('click',async()=>{const file=fileInput.files[0];if(!file){status.textContent='Please choose a video first.';return}
-button.disabled=true;status.textContent='Uploading…';
-try{const data=new FormData();data.append('video',file);const response=await fetch('/api/upload',{method:'POST',body:data});const result=await response.json();if(!response.ok)throw new Error(result.detail||'Upload failed');status.textContent='Upload complete! Your video is ready for the next processing integration.'}
-catch(error){status.textContent=error.message}finally{button.disabled=false}});
-</script></body></html>
+const uploadTab=document.getElementById('uploadTab'),urlTab=document.getElementById('urlTab');
+const uploadPanel=document.getElementById('uploadPanel'),urlPanel=document.getElementById('urlPanel');
+function mode(url){uploadPanel.hidden=url;urlPanel.hidden=!url;uploadTab.classList.toggle('active',!url);urlTab.classList.toggle('active',url)}
+uploadTab.addEventListener('click',()=>mode(false));urlTab.addEventListener('click',()=>mode(true));
+document.getElementById('clipLength').addEventListener('change',e=>{if(e.target.value==='custom'){e.target.value='30';document.getElementById('status').textContent='Custom clip lengths will be added in the next update. For now, choose 15, 30, 45, 60 or 90 seconds.'}});
+document.getElementById('startButton').addEventListener('click',()=>{
+ const isUrl=!urlPanel.hidden, file=document.getElementById('fileInput').files[0], url=document.getElementById('videoUrl').value.trim();
+ if(isUrl&&!url){document.getElementById('status').textContent='Please paste a video URL first.';return}
+ if(!isUrl&&!file){document.getElementById('status').textContent='Please choose a video file first.';return}
+ document.getElementById('status').textContent='Your settings are selected. Video processing will be enabled in the next development stage.';
+});
+</script>
+</body>
+</html>

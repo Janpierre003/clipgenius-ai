@@ -1,16 +1,15 @@
-# ClipGenius AI
+# ClipGenius AI — Stage 1
 
-A starter web app for uploading long videos as the first step in a short-form clipping workflow.
+This is the Stage 1 interface update. It adds:
+- Upload-video and paste-URL modes
+- Clip count choices (3, 5, 10, 20)
+- Clip length choices (15, 30, 45, 60, 90 seconds)
+- Planned source labels for YouTube, TikTok, Instagram, Facebook, Twitch, Kick and direct video URLs
 
-## Run locally
-1. Install Python 3.10 or newer.
-2. Create and activate a virtual environment.
-3. Run `pip install -r requirements.txt`.
-4. Run `uvicorn app.main:app --reload`.
-5. Open http://127.0.0.1:8000.
+## Important
+This is a user-interface update only. It does not yet download platform videos, run AI highlight detection, transcribe, caption, reframe, or render clips. Those features require a processing backend and permitted source integrations.
 
-## Deploy
-This repository includes `render.yaml` for a basic Render deployment. Push the files to GitHub, then create a new Blueprint on Render and connect the repository.
-
-## Current scope
-This is an MVP starter, not a finished AI clipping service. It provides a landing page, video upload endpoint, and health check. Automatic transcript-based highlight detection, face tracking, caption generation, clip rendering, user accounts, billing, and production storage are not implemented.
+## Render
+Root Directory: leave blank if these files are placed at the repository top level.
+Build Command: `pip install -r requirements.txt`
+Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
