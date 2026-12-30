@@ -1,67 +1,159 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ClipGenius AI — Turn long videos into viral clips</title>
-  <style>
-    :root{color-scheme:dark;--bg:#080b14;--panel:#111827;--line:#263247;--muted:#9aa8bd;--accent:#7c5cff;--cyan:#22d3ee}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -20%,#20204b 0,#080b14 48%);color:#f8fafc;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-    main{width:min(920px,92vw);margin:56px auto;padding-bottom:48px}.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;letter-spacing:.2px}
-    .logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--cyan));font-size:22px}
-    h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:48px 0 14px;letter-spacing:-1.8px}h1 span{background:linear-gradient(90deg,#a78bfa,#67e8f9);-webkit-background-clip:text;color:transparent}
-    .sub{color:var(--muted);font-size:18px;max-width:650px}.panel{margin-top:34px;background:rgba(17,24,39,.9);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 22px 70px #0005}
-    .tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}.tab{border:1px solid var(--line);border-radius:12px;padding:11px 16px;background:#0b1220;color:#dbeafe;font-weight:650;cursor:pointer}.tab.active{background:#292052;border-color:#8b75ff}
-    label{display:block;font-weight:700;margin:18px 0 8px}input,select{width:100%;border:1px solid #334155;border-radius:12px;background:#080f1d;color:#fff;padding:15px;font:inherit;outline:none}input:focus,select:focus{border-color:#8b75ff}
-    .hint{color:var(--muted);font-size:13px;margin-top:7px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.platforms{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chip{font-size:13px;color:#d5def0;border:1px solid #334155;border-radius:99px;padding:6px 10px}
-    .primary{margin-top:24px;width:100%;border:0;border-radius:13px;padding:16px;background:linear-gradient(90deg,#7657ff,#4b9fff);color:white;font-weight:800;font-size:16px;cursor:pointer}.notice{margin-top:16px;padding:13px 15px;border-radius:12px;background:#0b1424;color:#aab9ce;font-size:13px;border:1px solid #25334a}
-    #fileInput{padding:12px}#status{margin-top:14px;color:#c4b5fd;min-height:24px}
-    @media(max-width:600px){main{margin:30px auto}.panel{padding:18px}.grid{grid-template-columns:1fr}h1{margin-top:36px}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClipGenius AI — Browser Processing</title>
+<style>
+:root{color-scheme:dark;--bg:#090e18;--panel:#111a2a;--line:#26354b;--muted:#9aabc2;--accent:#38d6ad;--white:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(140deg,#090e18,#101a2b);font:16px/1.5 system-ui,Arial;color:var(--white)}
+main{max-width:940px;margin:0 auto;padding:34px 18px 70px}.brand{font-size:13px;letter-spacing:.18em;color:var(--accent);font-weight:800}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:12px 0}p{color:var(--muted)}
+.panel{background:rgba(17,26,42,.96);border:1px solid var(--line);border-radius:18px;padding:22px;margin:20px 0}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.field{display:flex;flex-direction:column;gap:6px;min-width:140px;flex:1}
+label{font-size:13px;color:#c4d0df}select,input[type=file]{background:#0b1321;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:12px}
+button{border:0;border-radius:12px;padding:13px 20px;background:var(--accent);color:#062019;font-weight:800;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+.secondary{background:#26354b;color:var(--white)}.status{background:#0a1321;border:1px solid var(--line);padding:13px;border-radius:10px;white-space:pre-wrap;color:#d6e1ef;min-height:48px}
+progress{width:100%;height:12px;accent-color:var(--accent)}.small{font-size:13px}.clip{border-top:1px solid var(--line);padding:14px 0;display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}
+a{color:var(--accent)}.warning{color:#ffd58a}.good{color:var(--accent)}video{width:100%;max-height:320px;background:#000;border-radius:12px;margin-top:12px}
+.hidden{display:none}.step{color:var(--accent);font-weight:800;font-size:12px;letter-spacing:.1em}
+</style>
 </head>
-<body>
-<main>
-  <div class="brand"><div class="logo">✂</div> ClipGenius AI</div>
-  <h1>Turn long videos into <span>short clips.</span></h1>
-  <p class="sub">Choose a video, set your clip preferences, and get ready to create content for Shorts, TikTok and Reels.</p>
-  <section class="panel">
-    <div class="tabs">
-      <button class="tab active" id="uploadTab" type="button">Upload a video</button>
-      <button class="tab" id="urlTab" type="button">Paste a video URL</button>
-    </div>
-    <div id="uploadPanel">
-      <label for="fileInput">Choose your video file</label>
-      <input id="fileInput" type="file" accept="video/*">
-      <p class="hint">MP4, MOV, MKV and WEBM are common formats. Large uploads will need a processing/storage service in the next stage.</p>
-    </div>
-    <div id="urlPanel" hidden>
-      <label for="videoUrl">Video URL</label>
-      <input id="videoUrl" type="url" placeholder="Paste a supported video link here">
-      <p class="hint">Platform links may require an official integration or an accessible source. Private or protected videos may not be available.</p>
-    </div>
-    <div class="grid">
-      <div><label for="clipCount">Number of clips</label><select id="clipCount"><option>3</option><option selected>5</option><option>10</option><option>20</option></select></div>
-      <div><label for="clipLength">Length of each clip</label><select id="clipLength"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option><option value="custom">Custom length (coming next)</option></select></div>
-    </div>
-    <label>Planned source support</label>
-    <div class="platforms"><span class="chip">YouTube</span><span class="chip">TikTok</span><span class="chip">Instagram</span><span class="chip">Facebook</span><span class="chip">Twitch</span><span class="chip">Kick</span><span class="chip">Direct video URL</span></div>
-    <button class="primary" id="startButton" type="button">Prepare my clips</button>
-    <div id="status" role="status"></div>
-    <div class="notice">Stage 1 preview: this page collects your preferences. The AI highlight detection, video fetching, captions and clip rendering engine have not been connected yet.</div>
-  </section>
+<body><main>
+<div class="brand">CLIPGENIUS AI</div>
+<h1>Turn long videos into short clips.</h1>
+<p>Your video is processed locally in this browser. The video file is not uploaded to ClipGenius AI's server.</p>
+
+<section class="panel">
+ <div class="step">STEP 1 · CHOOSE A VIDEO</div>
+ <p>Start with an MP4 video under 500 MB. For the first test, use a short video (1–3 minutes) in Chrome.</p>
+ <input id="videoFile" type="file" accept="video/mp4,video/*">
+ <div id="fileInfo" class="small"></div>
+ <video id="preview" controls class="hidden"></video>
+</section>
+
+<section class="panel">
+ <div class="step">STEP 2 · CLIP SETTINGS</div>
+ <div class="row">
+  <div class="field"><label for="count">Number of clips</label><select id="count"><option>3</option><option>5</option><option>10</option></select></div>
+  <div class="field"><label for="duration">Clip length</label><select id="duration"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></div>
+ </div>
+ <p class="small">The first version creates clips from detected speech moments when transcription succeeds. If the video has no speech, it creates evenly spaced sample clips so you can test export.</p>
+ <button id="start" disabled>Start processing on this device</button>
+ <button id="cancel" class="secondary" disabled>Cancel</button>
+</section>
+
+<section class="panel">
+ <div class="step">STEP 3 · PROCESSING</div>
+ <div id="status" class="status">Choose a video to begin.</div>
+ <progress id="progress" max="100" value="0"></progress>
+ <p class="small warning">First use downloads the FFmpeg engine and a speech-recognition model from public CDNs. This needs internet access and may take several minutes. Processing uses your computer's memory and CPU.</p>
+ <div id="transcript" class="small"></div>
+</section>
+
+<section class="panel">
+ <div class="step">YOUR CLIPS</div>
+ <div id="results"><p class="small">Your finished clips will appear here.</p></div>
+</section>
 </main>
-<script>
-const uploadTab=document.getElementById('uploadTab'),urlTab=document.getElementById('urlTab');
-const uploadPanel=document.getElementById('uploadPanel'),urlPanel=document.getElementById('urlPanel');
-function mode(url){uploadPanel.hidden=url;urlPanel.hidden=!url;uploadTab.classList.toggle('active',!url);urlTab.classList.toggle('active',url)}
-uploadTab.addEventListener('click',()=>mode(false));urlTab.addEventListener('click',()=>mode(true));
-document.getElementById('clipLength').addEventListener('change',e=>{if(e.target.value==='custom'){e.target.value='30';document.getElementById('status').textContent='Custom clip lengths will be added in the next update. For now, choose 15, 30, 45, 60 or 90 seconds.'}});
-document.getElementById('startButton').addEventListener('click',()=>{
- const isUrl=!urlPanel.hidden, file=document.getElementById('fileInput').files[0], url=document.getElementById('videoUrl').value.trim();
- if(isUrl&&!url){document.getElementById('status').textContent='Please paste a video URL first.';return}
- if(!isUrl&&!file){document.getElementById('status').textContent='Please choose a video file first.';return}
- document.getElementById('status').textContent='Your settings are selected. Video processing will be enabled in the next development stage.';
+
+<script type="module">
+const $ = id => document.getElementById(id);
+let ffmpeg = null, busy = false, cancelled = false, currentUrls = [];
+const say = s => $('status').textContent = s;
+const progress = n => $('progress').value = Math.max(0,Math.min(100,n));
+function cleanup(){ for(const u of currentUrls) URL.revokeObjectURL(u); currentUrls=[]; }
+$('videoFile').addEventListener('change',()=>{
+ const f=$('videoFile').files[0]; cleanup(); $('results').innerHTML='<p class="small">Your finished clips will appear here.</p>';
+ if(!f){$('start').disabled=true;return}
+ $('fileInfo').textContent=`Selected: ${f.name} · ${(f.size/1024/1024).toFixed(1)} MB`;
+ $('preview').src=URL.createObjectURL(f); $('preview').classList.remove('hidden');
+ $('start').disabled=false; say('Video selected. Ready to process locally.');
 });
+function pickMoments(chunks,total,duration,count){
+ const maxStart=Math.max(0,total-duration);
+ let candidates=(chunks||[]).filter(c=>c.timestamp && Number.isFinite(c.timestamp[0]) && c.text?.trim())
+  .map(c=>({start:Math.max(0,Math.min(maxStart,c.timestamp[0])),text:c.text.trim()}));
+ // Score transcript snippets for potentially useful moments.
+ const terms=['because','secret','important','amazing','never','best','worst','how','why','tip','mistake','learn','discover','finally','actually','but','so'];
+ candidates=candidates.map(c=>({...c,score:(c.text.split(/\s+/).length)+terms.reduce((n,t)=>n+(c.text.toLowerCase().includes(t)?4:0),0)}))
+  .sort((a,b)=>b.score-a.score);
+ const chosen=[];
+ for(const c of candidates){if(chosen.every(x=>Math.abs(x.start-c.start)>duration*.65)){chosen.push(c);if(chosen.length>=count)break}}
+ if(chosen.length===0){for(let i=0;i<count;i++){chosen.push({start:count===1?0:maxStart*i/Math.max(1,count-1),text:'Sample segment'})}}
+ while(chosen.length<count){const i=chosen.length;chosen.push({start:count===1?0:maxStart*i/Math.max(1,count-1),text:'Sample segment'})}
+ return chosen.sort((a,b)=>a.start-b.start);
+}
+async function loadEngine(){
+ if(ffmpeg)return ffmpeg;
+ say('Loading the local video engine from the CDN…');
+ const {FFmpeg}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+ const {toBlobURL}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js');
+ ffmpeg=new FFmpeg();
+ ffmpeg.on('log',({message})=>{ if(message && /error/i.test(message)) console.log('[ffmpeg]',message); });
+ ffmpeg.on('progress',({progress:p})=>{if(busy) progress(35+Math.round(p*60));});
+ const core='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+ await ffmpeg.load({coreURL:await toBlobURL(core+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(core+'/ffmpeg-core.wasm','application/wasm')});
+ return ffmpeg;
+}
+async function transcribe(audioBlob){
+ say('Loading the speech-recognition model. First use can take a while…');
+ const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+ env.allowLocalModels=false; env.useBrowserCache=true;
+ const asr=await pipeline('automatic-speech-recognition','onnx-community/whisper-tiny.en',{dtype:'q8'});
+ say('Transcribing speech locally in your browser…');
+ const audioUrl=URL.createObjectURL(audioBlob);
+ try{
+  const result=await asr(audioUrl,{chunk_length_s:30,stride_length_s:5,return_timestamps:true});
+  return result;
+ } finally {URL.revokeObjectURL(audioUrl);}
+}
+async function run(){
+ const file=$('videoFile').files[0]; if(!file||busy)return;
+ if(file.size>500*1024*1024){say('This first test version is limited to 500 MB. Please choose a smaller video.');return}
+ busy=true;cancelled=false;$('start').disabled=true;$('cancel').disabled=false;progress(1);cleanup();$('results').innerHTML='';
+ let inputName='input.mp4',audioName='audio.wav';
+ try{
+  const engine=await loadEngine(); if(cancelled)throw Error('Cancelled');
+  say('Reading the video locally…'); progress(10);
+  await engine.writeFile(inputName,new Uint8Array(await file.arrayBuffer()));
+  if(cancelled)throw Error('Cancelled');
+  say('Extracting audio locally…');progress(20);
+  let audioBlob=null,total=0,transcriptResult=null;
+  try{
+   await engine.exec(['-i',inputName,'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le',audioName]);
+   const audioData=await engine.readFile(audioName);
+   audioBlob=new Blob([audioData.buffer],{type:'audio/wav'});
+   const meta=await new Promise(resolve=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{resolve(v.duration||0);URL.revokeObjectURL(v.src)};v.onerror=()=>resolve(0);v.src=URL.createObjectURL(file)});
+   total=meta||30;
+   if(!cancelled)try{transcriptResult=await transcribe(audioBlob)}catch(e){console.warn('Transcription unavailable:',e);$('transcript').textContent='Speech recognition could not start in this browser session. Creating test clips without transcript-based selection.'}
+  }catch(e){console.warn(e);$('transcript').textContent='Audio extraction or transcription was unavailable. Creating sample clips for export testing.'}
+  if(cancelled)throw Error('Cancelled');
+  const count=Number($('count').value),dur=Number($('duration').value);
+  const chunks=transcriptResult?.chunks||[];
+  if(transcriptResult?.text)$('transcript').textContent='Transcript preview: '+transcriptResult.text.slice(0,1200);
+  const moments=pickMoments(chunks,total,dur,count);
+  $('results').innerHTML='';
+  for(let i=0;i<moments.length;i++){
+   if(cancelled)throw Error('Cancelled');
+   const start=moments[i].start, clipName=`clip_${i+1}.mp4`;
+   say(`Creating clip ${i+1} of ${moments.length}…`);progress(35+Math.round((i/moments.length)*60));
+   await engine.exec(['-ss',String(start),'-i',inputName,'-t',String(dur),'-vf',"scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280",'-r','30','-c:v','libx264','-preset','ultrafast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',clipName]);
+   const data=await engine.readFile(clipName);
+   const url=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));currentUrls.push(url);
+   const el=document.createElement('div');el.className='clip';
+   const info=document.createElement('div');info.innerHTML=`<strong>Clip ${i+1}</strong><div class="small">Starts at ${Math.floor(start)}s · ${dur}s requested</div>`;
+   const link=document.createElement('a');link.href=url;link.download=clipName;link.textContent='Download MP4';
+   el.append(info,link);$('results').append(el);
+  }
+  progress(100);say('Finished! Your clips were created on this device. Download them before closing or refreshing this page.');
+ }catch(e){say(e.message==='Cancelled'?'Processing cancelled.':`Could not complete processing: ${e.message||e}. Try a smaller MP4 in Chrome, then check your internet connection.`)}
+ finally{
+  try{if(ffmpeg){await ffmpeg.deleteFile(inputName);await ffmpeg.deleteFile(audioName)}}catch{}
+  busy=false;$('start').disabled=false;$('cancel').disabled=true;
+ }
+}
+$('start').addEventListener('click',run);
+$('cancel').addEventListener('click',()=>{cancelled=true;say('Cancelling…');});
 </script>
-</body>
-</html>
+</body></html>
