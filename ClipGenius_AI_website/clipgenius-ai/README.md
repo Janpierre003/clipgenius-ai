@@ -1,42 +1,24 @@
-# ClipGenius AI — Stage 2
+# ClipGenius AI — Stage 3
 
-This release adds a real video upload endpoint and a basic job-status endpoint.
+Adds server-side speech transcription using faster-whisper and transcript-based highlight suggestions.
 
-## What works
-- Upload MP4, MOV, M4V, WEBM and MKV videos.
-- Choose 3, 5, 10 or 20 requested clips.
-- Choose 15, 30, 45, 60 or 90 seconds.
-- Server validates the file and stores it temporarily.
-- API returns a job ID and upload status.
+## Render configuration
+Keep Root Directory: `ClipGenius_AI_website/clipgenius-ai`
+Build Command: `pip install -r requirements.txt`
+Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 
-## Not included yet
-AI highlight detection, transcription, animated captions, face tracking, vertical rendering, URL imports and downloadable generated clips are not implemented yet.
+`apt.txt` asks Render's native environment to install FFmpeg. Confirm the service uses a Render environment/buildpack that supports apt.txt. If FFmpeg is unavailable, processing will fail with a clear job error.
 
-## Render settings
-Keep the existing Root Directory:
-`ClipGenius_AI_website/clipgenius-ai`
+## Environment variables
+- `WHISPER_MODEL=tiny` (default; use `base` for potentially better transcription at greater CPU/RAM cost)
+- `MAX_UPLOAD_MB=10240` (application-level limit only; does not override Render proxy limits)
+- `CLIPGENIUS_UPLOAD_DIR=/tmp/clipgenius_uploads`
+- `CLIPGENIUS_WORK_DIR=/tmp/clipgenius_work`
 
-Build Command:
-`pip install -r requirements.txt`
-
-Start Command:
-`uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-
-The app uses `/tmp/clipgenius_uploads` for temporary uploads. Render's local filesystem is ephemeral; uploaded videos can be lost when the service restarts or redeploys. This is a prototype upload milestone, not permanent storage. Large uploads may be limited by the hosting plan/proxy.
-
-## Test
-Open `/api/health` and confirm the response reports `"status": "ok"`.
-
-
-## 10 GB upload configuration — important limitation
-The application-level maximum defaults to 10,240 MB and can be changed with
-the `MAX_UPLOAD_MB` environment variable. This is only an application setting.
-It does NOT guarantee that Render's proxy, request handling, temporary disk,
-memory, or timeout limits will permit a single 10 GB request.
-
-The current prototype receives the whole upload through FastAPI and stores it
-in ephemeral `/tmp` storage. For a reliable production 10 GB experience, replace
-this upload path with resumable/multipart direct uploads to durable object
-storage (for example, an S3-compatible bucket), then submit the stored object
-for processing. Do not advertise guaranteed 10 GB uploads until that storage
-and hosting path has been configured and tested.
+## Important limitations
+- Whisper runs locally on CPU and can be slow; the first run downloads its model.
+- Highlight suggestions use simple transcript keyword/word-count heuristics. They are not semantic AI ranking and may need manual review.
+- This stage does not render clips, captions, vertical reframing or downloads.
+- Jobs are kept in memory and temporary files are stored on ephemeral disk. Restarts/redeploys can lose jobs and uploads.
+- The 10 GB setting is not a guarantee of 10 GB uploads. Production large uploads need resumable direct-to-object-storage uploads.
+- Use only video you have rights to process.
