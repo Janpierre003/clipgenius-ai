@@ -23,7 +23,12 @@ input[type=file],select{width:100%;border:1px solid #39496c;background:#0c1428;c
 button{width:100%;margin-top:23px;border:0;border-radius:12px;padding:15px 18px;background:linear-gradient(100deg,#7c5cff,#4b7bff);color:white;font-weight:750;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}
 #status{margin-top:18px;background:#0a1224;border:1px solid #263653;border-radius:12px;padding:14px;color:#d6e0f5;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-#results{margin-top:12px;display:grid;gap:10px}
+#results{margin-top:12px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.clip{background:#171e38;border:1px solid #3c4771;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.clip video{width:100%;aspect-ratio:9/16;background:#000;border-radius:8px}
+.clip h2{font-size:15px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+.clip p{font-size:13px;color:#9eacc8;margin:0;line-height:1.45}
+.clip .download{margin-top:auto;text-align:center}
 .download{display:block;text-decoration:none;color:#c9c1ff;background:#171e38;border:1px solid #3c4771;padding:12px;border-radius:10px}
 .note{font-size:13px;color:#9eacc8;line-height:1.55;margin:18px 0 0}
 .pill{display:inline-block;border:1px solid #39496c;border-radius:999px;padding:5px 10px;color:#c7d2ee;font-size:12px;margin:12px 5px 0 0}
@@ -35,8 +40,8 @@ button:disabled{opacity:.55;cursor:wait}
 <header>
  <div class="logo"><span class="mark">✂</span><span>ClipGenius AI</span></div>
  <h1>Turn long videos into short clips</h1>
- <p class="sub">Choose a video from your device and create vertical clips you can download. Video processing runs in your browser, not on our web server.</p>
- <span class="pill">No API key required</span><span class="pill">Browser-side processing</span><span class="pill">Vertical 9:16 export</span>
+ <p class="sub">Choose a video from your device and get vertical, captioned clips of its strongest moments. Everything runs in your browser, so your video is never uploaded.</p>
+ <span class="pill">No API key required</span><span class="pill">Browser-side processing</span><span class="pill">Automatic captions</span><span class="pill">Vertical 9:16 export</span>
 </header>
 <section class="panel">
  <label for="video">1. Choose a video file</label>
@@ -47,21 +52,41 @@ button:disabled{opacity:.55;cursor:wait}
    <select id="count"><option value="3">3 clips</option><option value="5">5 clips</option><option value="10">10 clips</option></select>
   </div>
   <div>
-   <label for="duration">3. Clip duration</label>
+   <label for="duration">3. Clip length (about)</label>
    <select id="duration"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
+  </div>
+  <div>
+   <label for="pick">4. Choose clips by</label>
+   <select id="pick"><option value="best" selected>Best moments</option><option value="even">Evenly spaced</option></select>
+  </div>
+  <div>
+   <label for="language">5. Spoken language</label>
+   <select id="language"><option value="en" selected>English</option><option value="es">Spanish</option><option value="fr">French</option><option value="pt">Portuguese</option><option value="de">German</option><option value="it">Italian</option></select>
+  </div>
+  <div>
+   <label for="captions">6. Captions</label>
+   <select id="captions"><option value="#ffe600" selected>Yellow highlight</option><option value="#3dff7a">Green highlight</option><option value="#c79bff">Purple highlight</option><option value="">No captions</option></select>
+  </div>
+  <div>
+   <label for="framing">7. Framing</label>
+   <select id="framing"><option value="fill" selected>Fill the screen (crops the sides)</option><option value="fit">Show whole picture, blurred background</option></select>
   </div>
  </div>
  <button id="create">Create my clips</button>
  <div id="status" role="status" aria-live="polite">Ready. Choose a video to begin.</div>
  <div id="results"></div>
- <p class="note"><strong>Honest preview:</strong> This version creates evenly spaced clips. It does not yet identify the most interesting moments using AI, generate animated captions, or track faces. Those features are not included yet. This version also does not download videos from YouTube, TikTok, Instagram, Facebook, Twitch or Kick. The video file you choose is processed locally in this browser and is not sent to the ClipGenius server.</p>
- <p class="note">The first run downloads the open-source video engine from a public CDN and may take a few minutes. Use desktop Chrome for large videos. Files up to 10 GB can be selected, and rendering speed depends on your computer. Keep this tab open until you have downloaded your clips.</p>
+ <p class="note"><strong>How clips are chosen:</strong> Speech is turned into text on your device, then free built-in rules look for strong openings, questions, emotive words, energy and complete sentences. It is a helpful first pass, not a human editor, so check each clip and its captions before posting. Only use videos you have the right to use.</p>
+ <p class="note">The first run downloads the video engine and a speech model from public servers, which may take a few minutes. Long videos take longer to listen to. Desktop Chrome works best. Keep this tab open until you have downloaded your clips.</p>
 </section>
 </main>
 <script type="module">
+import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=1";
+import { makeCaptionFiles } from "/static/captions.js?v=1";
 const el = id => document.getElementById(id);
 let engine = null;
 let busy = false;
+let phase = "";
+let heard = null;   // Last transcript, so changing settings does not mean listening again.
 const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024;
 const INPUT_DIR = "/input";
 
@@ -85,8 +110,8 @@ async function getEngine(){
   const { toBlobURL } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js");
   const instance = new FFmpeg();
   instance.on("progress", ({progress}) => {
-    if (busy && Number.isFinite(progress)) {
-      setStatus("Rendering video… " + Math.max(0, Math.min(100, Math.round(progress*100))) + "%");
+    if (busy && phase && Number.isFinite(progress)) {
+      setStatus(phase + " " + Math.max(0, Math.min(100, Math.round(progress*100))) + "%");
     }
   });
   const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
@@ -120,14 +145,102 @@ function getDuration(file){
   });
 }
 
-function addDownload(blob, filename){
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+function addResult(blob, filename, clip){
   const url = URL.createObjectURL(blob);
+  const card = document.createElement("article");
+  card.className = "clip";
+  const video = document.createElement("video");
+  video.src = url; video.controls = true; video.playsInline = true; video.preload = "metadata";
+  const title = document.createElement("h2");
+  title.textContent = clip.title || "Clip from " + clock(clip.start);
+  const why = document.createElement("p");
+  why.textContent = clock(clip.start) + " to " + clock(clip.end) + (clip.reasons.length ? " · " + clip.reasons.join(", ") : "");
   const a = document.createElement("a");
-  a.className = "download";
-  a.href = url;
-  a.download = filename;
-  a.textContent = "Download " + filename;
-  el("results").appendChild(a);
+  a.className = "download"; a.href = url; a.download = filename; a.textContent = "Download";
+  card.append(video, title, why, a);
+  el("results").appendChild(card);
+}
+
+// Talks to the speech worker, one request at a time.
+function startSpeech(onUpdate){
+  const worker = new Worker("/static/transcribe-worker.js?v=1", { type: "module" });
+  let waiting = null, ready;
+  const opened = new Promise((resolve, reject) => { ready = resolve; worker.onerror = e => { const error = new Error(e.message || "The speech engine could not be downloaded."); reject(error); waiting?.reject(error); }; });
+  opened.catch(() => {});
+  worker.onmessage = ({ data }) => {
+    if(data.type === "ready") ready();
+    else if(data.type === "done") waiting.resolve(data);
+    else if(data.type === "error") waiting.reject(new Error(data.message));
+    else onUpdate(data);
+  };
+  return {
+    async ask(message, transfer = []){
+      await opened;
+      return new Promise((resolve, reject) => { waiting = { resolve, reject }; worker.postMessage(message, transfer); });
+    },
+    stop(){ worker.terminate(); }
+  };
+}
+
+// Reads the soundtrack in 10-minute blocks: measures loudness and, if wanted, transcribes it.
+async function listen(ff, input, duration, language, wantWords){
+  const BLOCK = 600;
+  const words = [], loudness = [];
+  let speech = null, speechError = null;
+  try{
+    for(let at = 0; at < duration; at += BLOCK){
+      phase = "";
+      setStatus("Reading the sound… " + clock(at) + " of " + clock(duration));
+      const code = await ff.exec(["-ss", String(at), "-t", String(BLOCK), "-i", input, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "sound.pcm"]);
+      if(code !== 0){
+        if(at === 0) return { words, loudness, silent: true };
+        throw new Error("The sound could not be read after " + clock(at) + ".");
+      }
+      const raw = await ff.readFile("sound.pcm");
+      await ff.deleteFile("sound.pcm");
+      const samples = new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength >> 1);
+      const audio = new Float32Array(samples.length);
+      for(let i = 0; i < samples.length; i++) audio[i] = samples[i] / 32768;
+      for(let i = 0; i < audio.length; i += 16000){
+        const stop = Math.min(audio.length, i + 16000);
+        let sum = 0;
+        for(let k = i; k < stop; k++) sum += audio[k] * audio[k];
+        loudness.push(Math.sqrt(sum / (stop - i)));
+      }
+      if(wantWords && !speechError){
+        try{
+          if(!speech){
+            setStatus("Loading the speech engine. The first time can take a few minutes…");
+            speech = startSpeech(u => {
+              if(u.type === "download") setStatus("Downloading the speech engine (first time only)… " + u.percent + "%");
+              if(u.type === "position") setStatus("Listening to your video… " + clock(Math.min(duration, u.seconds)) + " of " + clock(duration));
+            });
+            await speech.ask({ type: "load" });
+          }
+          const answer = await speech.ask({ type: "run", audio, offset: at, language }, [audio.buffer]);
+          words.push(...answer.words);
+        }catch(e){ speechError = e; }
+      }
+    }
+  }finally{ speech?.stop(); }
+  return { words, loudness, speechError };
+}
+
+function renderArgs(input, clip, framing, output, captionList){
+  const length = (clip.end - clip.start).toFixed(3);
+  let graph = framing === "fit"
+    ? "[0:v:0]split[a][b];[a]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=5,scale=720:1280,setsar=1[bg];[b]scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30[v]"
+    : "[0:v:0]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30[v]";
+  graph += captionList ? ";[1:v]format=rgba[c];[v][c]overlay=0:800,format=yuv420p[out]" : ";[v]format=yuv420p[out]";
+  return [
+    "-ss", clip.start.toFixed(3), "-t", length, "-i", input,
+    ...(captionList ? ["-f", "concat", "-safe", "0", "-i", captionList] : []),
+    "-filter_complex", graph, "-map", "[out]", "-map", "0:a:0?", "-t", length,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output
+  ];
 }
 
 el("create").addEventListener("click", async () => {
@@ -148,40 +261,57 @@ el("create").addEventListener("click", async () => {
     const requestedCount = Number(el("count").value);
     if(duration < 5) throw new Error("This video is too short. Please choose a video longer than 5 seconds.");
     if(duration < clipLength) throw new Error("The video is only " + Math.floor(duration) + " seconds long. Choose a shorter clip duration.");
-    const count = Math.min(requestedCount, Math.max(1, Math.floor(duration / clipLength)));
-    if(count < requestedCount){
-      setStatus("Your video can fit " + count + " non-overlapping clip(s) at " + clipLength + " seconds each. Preparing them now…");
-    } else {
-      setStatus("Preparing " + count + " clip(s). Processing stays on your device…");
-    }
     const ff = await getEngine();
     const ext = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g,"") || "mp4";
     inputName += "." + ext;
     await attachInput(ff, file, inputName);
-    const maxStart = Math.max(0, duration - clipLength);
-    for(let i=0; i<count; i++){
-      const start = count === 1 ? 0 : maxStart * i / (count - 1);
-      const output = "clipgenius-clip-" + (i+1) + ".mp4";
-      setStatus("Rendering clip " + (i+1) + " of " + count + ". Please keep this tab open…");
-      const args = [
-        "-ss", start.toFixed(2), "-i", INPUT_DIR + "/" + inputName, "-t", String(clipLength),
-        "-map", "0:v:0", "-map", "0:a?",
-        "-vf", "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,fps=30",
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
-        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output
-      ];
-      const code = await ff.exec(args);
+    const input = INPUT_DIR + "/" + inputName;
+    const wantBest = el("pick").value === "best", colour = el("captions").value, language = el("language").value;
+    const notes = [];
+
+    let sound = null;
+    if(wantBest || colour){
+      const key = [file.name, file.size, file.lastModified, language].join("|");
+      if(heard?.key === key) sound = heard.sound;
+      else{
+        sound = await listen(ff, input, duration, language, true);
+        if(!sound.speechError) heard = { key, sound };
+      }
+      if(sound.silent) notes.push("This video has no sound, so clips are evenly spaced without captions.");
+      else if(sound.speechError) notes.push("Speech could not be read, so there are no captions" + (wantBest ? " and clips were chosen by loudness" : "") + ". (" + sound.speechError.message + ")");
+      else if(!sound.words.length) notes.push("No speech was found, so there are no captions" + (wantBest ? " and clips were chosen by loudness" : "") + ".");
+    }
+
+    const settings = { duration, target: clipLength, count: requestedCount };
+    let clips = [];
+    if(wantBest && sound.words.length) clips = pickFromSpeech({ ...settings, words: sound.words, loudness: sound.loudness });
+    if(wantBest && !clips.length && !sound.silent) clips = pickFromLoudness({ ...settings, loudness: sound.loudness });
+    if(!clips.length) clips = pickEvenly(settings);
+    if(clips.length < requestedCount) notes.push("Only " + clips.length + " separate clip(s) of this length fit this video.");
+
+    for(let i = 0; i < clips.length; i++){
+      const clip = clips[i], output = "clipgenius-clip-" + (i+1) + ".mp4", folder = "/captions" + i;
+      phase = "Making clip " + (i+1) + " of " + clips.length + "…";
+      setStatus(phase);
+      const files = colour && sound?.words.length ? await makeCaptionFiles(sound.words, clip, colour, folder) : null;
+      if(files){
+        await ff.createDir(folder);
+        for(const f of files) await ff.writeFile(f.path, f.data);
+      }
+      const code = await ff.exec(renderArgs(input, clip, el("framing").value, output, files ? folder + "/list.txt" : null));
+      if(files) for(const f of files) await ff.deleteFile(f.path);
+      if(files) await ff.deleteDir(folder);
       if(code !== 0) throw new Error("The video engine could not render clip " + (i+1) + ".");
       const data = await ff.readFile(output);
-      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-      addDownload(new Blob([bytes], {type:"video/mp4"}), output);
+      addResult(new Blob([data], {type:"video/mp4"}), output, clip);
       await ff.deleteFile(output);
     }
-    setStatus("Finished! Your clips are ready above. Download them before refreshing or closing this page.");
+    setStatus(["Finished! Check your clips, then download them before closing this page.", ...notes].join("\n"));
   }catch(error){
     setStatus("Sorry, processing stopped.\n" + (error && error.message ? error.message : String(error)) + "\n\nTry an MP4 in desktop Chrome. If it still fails, copy this message so we can troubleshoot it.");
   }finally{
     if(engine) await detachInput(engine);
+    phase = "";
     busy = false;
     el("create").disabled = false;
   }
