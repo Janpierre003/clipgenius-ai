@@ -30,6 +30,17 @@ button:disabled{opacity:.55;cursor:wait}
 .clip p{font-size:13px;color:#9eacc8;margin:0;line-height:1.45}
 .clip .download{margin-top:auto;text-align:center}
 .download{display:block;text-decoration:none;color:#c9c1ff;background:#171e38;border:1px solid #3c4771;padding:12px;border-radius:10px}
+.drop{border:2px dashed #39496c;border-radius:14px;padding:16px;background:#0c142880;transition:border-color .15s,background .15s}
+.drop.over{border-color:#8b7bff;background:#1b2450}
+.drop p{margin:0 0 10px;color:#b9c4dd;font-size:14px}
+.link{display:flex;gap:10px}
+.link input{flex:1;min-width:0;border:1px solid #39496c;background:#0c1428;color:#f6f8ff;border-radius:11px;padding:13px}
+.link button{width:auto;margin:0;padding:13px 20px}
+#help{margin-top:12px;background:#171e38;border:1px solid #3c4771;border-radius:12px;padding:14px 16px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+#help strong{display:block;font-size:15px}
+#help ol{margin:8px 0;padding-left:22px}
+#help a{display:inline-block;margin:4px 0 10px;padding:9px 14px;border-radius:9px;background:#4b5bff;color:#fff;text-decoration:none;font-weight:650}
+#help p{margin:0;color:#b9c4dd}
 .note{font-size:13px;color:#9eacc8;line-height:1.55;margin:18px 0 0}
 .pill{display:inline-block;border:1px solid #39496c;border-radius:999px;padding:5px 10px;color:#c7d2ee;font-size:12px;margin:12px 5px 0 0}
 @media(max-width:600px){main{padding:24px 13px}.grid{grid-template-columns:1fr}.panel{padding:18px}}
@@ -44,8 +55,14 @@ button:disabled{opacity:.55;cursor:wait}
  <span class="pill">No API key required</span><span class="pill">Browser-side processing</span><span class="pill">Automatic captions</span><span class="pill">Vertical 9:16 export</span>
 </header>
 <section class="panel">
- <label for="video">1. Choose a video file</label>
- <input id="video" type="file" accept="video/*">
+ <label for="video">1. Add your video</label>
+ <div class="drop" id="drop">
+  <p>Drag a video here, or choose one:</p>
+  <input id="video" type="file" accept="video/*">
+ </div>
+ <label for="link">Or paste a link</label>
+ <div class="link"><input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Google Drive, YouTube, Twitch, Kick…"><button id="useLink" type="button">Go</button></div>
+ <div id="help" role="status" aria-live="polite" hidden></div>
  <div class="grid">
   <div>
    <label for="count">2. Number of clips</label>
@@ -82,6 +99,7 @@ button:disabled{opacity:.55;cursor:wait}
 <script type="module">
 import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=1";
 import { makeCaptionFiles } from "/static/captions.js?v=1";
+import { readLink } from "/static/links.js?v=2";
 const el = id => document.getElementById(id);
 let engine = null;
 let busy = false;
@@ -243,10 +261,78 @@ function renderArgs(input, clip, framing, output, captionList){
   ];
 }
 
+// Adding a video: drag and drop, or a pasted link.
+function useFile(file){
+  const box = new DataTransfer();
+  box.items.add(file);
+  el("video").files = box.files;
+  el("help").hidden = true;
+  setStatus("Ready: " + file.name + ". Press Create my clips.");
+}
+for(const type of ["dragover", "drop"]) window.addEventListener(type, e => e.preventDefault());
+el("drop").addEventListener("dragover", () => el("drop").classList.add("over"));
+el("drop").addEventListener("dragleave", e => { if(!el("drop").contains(e.relatedTarget)) el("drop").classList.remove("over"); });
+el("drop").addEventListener("drop", e => {
+  el("drop").classList.remove("over");
+  const file = e.dataTransfer.files[0];
+  if(!file || busy) return;
+  if(file.type && !file.type.startsWith("video/")){ setStatus("That is not a video file. Please choose a video."); return; }
+  useFile(file);
+});
+
+function showHelp(title, { steps = [], open = "", button = "", note = "" } = {}){
+  const box = el("help"), add = (tag, text, parent = box) => { const n = document.createElement(tag); n.textContent = text; parent.appendChild(n); return n; };
+  box.replaceChildren();
+  add("strong", title);
+  if(steps.length){ const list = add("ol", ""); for(const s of [...steps, "Come back here and add the file above."]) add("li", s, list); }
+  if(open){ const a = add("a", button); a.href = open; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  if(note) add("p", note);
+  box.hidden = false;
+}
+
+// Opens a shared Google Drive video through Google's official API. Needs a key set on the server.
+async function fetchFromDrive(link){
+  const { googleKey } = await (await fetch("/api/config")).json();
+  if(!googleKey) throw new Error("no key");
+  const address = "https://www.googleapis.com/drive/v3/files/" + link.id + "?supportsAllDrives=true&key=" + encodeURIComponent(googleKey);
+  const options = { credentials: "omit", headers: link.resourceKey ? { "X-Goog-Drive-Resource-Keys": link.id + "/" + link.resourceKey } : {} };
+  const about = await fetch(address + "&fields=name,mimeType,size", options);
+  if(!about.ok) throw new Error("status " + about.status);
+  const info = await about.json();
+  if(!/^video\//.test(info.mimeType)) return showHelp("That Google Drive file is not a video.");
+  if(Number(info.size) > MAX_FILE_BYTES) return showHelp("That video is over 10 GB. Please choose a smaller one.");
+  const reply = await fetch(address + "&alt=media", options);
+  if(!reply.ok) throw new Error("status " + reply.status);
+  useFile(new File([await reply.blob()], info.name, { type: info.mimeType }));
+}
+
+async function useLink(){
+  if(busy) return;
+  const link = readLink(el("link").value);
+  if(link.type === "error") return showHelp(link.message);
+  if(link.type === "steps") return showHelp("That's a " + link.site + " link. Here's how to get the video file:", link);
+  busy = true; el("create").disabled = el("useLink").disabled = true;
+  try{
+    showHelp("Getting the video from that link…", { note: "Large videos can take a while." });
+    if(link.type === "drive") return await fetchFromDrive(link);
+    const reply = await fetch(link.url, { credentials: "omit", referrerPolicy: "no-referrer" });
+    if(!reply.ok) throw new Error("status " + reply.status);
+    const blob = await reply.blob();
+    if(/^(text|image)\//.test(blob.type)) throw new Error("not a video");
+    useFile(new File([blob], link.name, { type: blob.type || "video/mp4" }));
+  }catch(_){
+    if(link.type === "drive") return showHelp("That's a Google Drive link. Here's how to get the video file:", link);
+    showHelp("That site would not share the video with this page", { steps: ["Open the link in a new tab and save the video to your device."], open: link.url, button: "Open link" });
+  }finally{ busy = false; el("create").disabled = el("useLink").disabled = false; }
+}
+el("useLink").addEventListener("click", useLink);
+el("link").addEventListener("keydown", e => { if(e.key === "Enter") useLink(); });
+el("link").addEventListener("paste", () => setTimeout(useLink));
+
 el("create").addEventListener("click", async () => {
   if(busy) return;
   const file = el("video").files[0];
-  if(!file){ setStatus("Please choose a video file first."); return; }
+  if(!file){ setStatus("Please add a video file first."); return; }
   if(file.size > MAX_FILE_BYTES){
     setStatus("This video is over 10 GB. Please choose a smaller file.");
     return;

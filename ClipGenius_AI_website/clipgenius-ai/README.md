@@ -6,6 +6,7 @@ Turns long videos into short vertical clips with captions. All video and speech 
 - `static/index.html` - the page, audio reading and clip rendering (ffmpeg.wasm)
 - `static/transcribe-worker.js` - speech to text (Whisper via Transformers.js)
 - `static/highlights.js` - free, rule-based choice of the best moments
+- `static/links.js` - recognises pasted links
 - `static/captions.js` - word-by-word captions
 - `static/ffmpeg-worker-files/` - needed by the video engine, do not delete
 - `app/main.py` - small web server
@@ -15,6 +16,7 @@ Turns long videos into short vertical clips with captions. All video and speech 
 - Build Command: `pip install -r requirements.txt`
 - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - Health check: `/health`
+- Optional environment variable `GOOGLE_API_KEY`: lets shared Google Drive videos load from a pasted link. Limit the key to this website and to the Google Drive API. Never put it in this repository.
 
 ## Limitations
 - The video engine and speech model download from public servers on first use.
