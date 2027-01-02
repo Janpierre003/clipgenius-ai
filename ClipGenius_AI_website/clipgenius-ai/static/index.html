@@ -113,6 +113,10 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
    <label for="quality">8. Video quality</label>
    <select id="quality"><option value="720">720p (fastest)</option><option value="1080" selected>1080p full HD</option><option value="1080s">1080p sharpened (for soft or older videos)</option></select>
   </div>
+  <div>
+   <label for="speed">9. Listening speed</label>
+   <select id="speed"><option value="fast" selected>Fast (liveliest parts of long videos)</option><option value="full">Thorough (every word)</option></select>
+  </div>
  </div>
  <button id="create">Create my clips</button>
  <div id="status" role="status" aria-live="polite">Ready. Choose a video to begin.</div>
@@ -157,7 +161,8 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
  <div class="buttons"><button id="postClose" type="button" class="quiet">Close</button></div>
 </dialog>
 <script type="module">
-import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=1";
+import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=2";
+import { RATE, rms, splitPieces, liveliest, startPool } from "/static/speech.js?v=1";
 import { makeCaptionFiles, makeTitleFile, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=3";
 import { openEditor, openPost } from "/static/editor.js?v=2";
 import { readLink } from "/static/links.js?v=2";
@@ -292,39 +297,30 @@ async function renderClip(ff, input, clip){
   }
 }
 
-// Talks to the speech worker, one request at a time.
-function startSpeech(onUpdate){
-  const worker = new Worker("/static/transcribe-worker.js?v=1", { type: "module" });
-  let waiting = null, ready;
-  const opened = new Promise((resolve, reject) => { ready = resolve; worker.onerror = e => { const error = new Error(e.message || "The speech engine could not be downloaded."); reject(error); waiting?.reject(error); }; });
-  opened.catch(() => {});
-  worker.onmessage = ({ data }) => {
-    if(data.type === "ready") ready();
-    else if(data.type === "done") waiting.resolve(data);
-    else if(data.type === "error") waiting.reject(new Error(data.message));
-    else onUpdate(data);
-  };
-  return {
-    async ask(message, transfer = []){
-      await opened;
-      return new Promise((resolve, reject) => { waiting = { resolve, reject }; worker.postMessage(message, transfer); });
-    },
-    stop(){ worker.terminate(); }
-  };
-}
+const left = s => s < 60 ? "less than a minute" : "about " + Math.round(s / 60) + " min";
 
-// Reads the soundtrack in 10-minute blocks: measures loudness and, if wanted, transcribes it.
-async function listen(ff, input, duration, language, wantWords){
+// Reads the soundtrack in blocks, measures loudness and turns speech into text.
+// ranges: the parts of the video to read. fast: only listen to the liveliest parts of each block.
+async function listen(ff, input, ranges, language, fast, target){
   const BLOCK = 600;
-  const words = [], loudness = [];
-  let speech = null, speechError = null;
+  const loudness = [], heardParts = [];
+  const blocks = ranges.flatMap(([from, to]) => { const out = []; for(let at = from; at < to - 0.05; at += BLOCK) out.push([at, Math.min(to, at + BLOCK)]); return out; });
+  const total = blocks.reduce((t, [a, b]) => t + b - a, 0);
+  let pool = null, speechError = null, listened = 0, planned = 0, read = 0, began = 0;
+  const progress = () => {
+    if(!pool) return;
+    // Until every block is read, estimate the work left from the share chosen so far.
+    const all = read ? planned / read * total : total, share = Math.min(1, listened / Math.max(1, all));
+    const remaining = share > 0.04 ? (performance.now() - began) / 1000 / share * (1 - share) : 0;
+    setStatus("Listening to your video… " + Math.floor(share * 100) + "%" + (remaining ? ", " + left(remaining) + " left" : "") + "\nUsing your " + (pool.device === "webgpu" ? "graphics card" : "processor") + (pool.size > 1 ? " with " + pool.size + " workers." : "."));
+  };
   try{
-    for(let at = 0; at < duration; at += BLOCK){
+    for(const [at, end] of blocks){
       phase = "";
-      setStatus("Reading the sound… " + clock(at) + " of " + clock(duration));
-      const code = await ff.exec(["-ss", String(at), "-t", String(BLOCK), "-i", input, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "sound.pcm"]);
+      if(!pool) setStatus("Reading the sound…");
+      const code = await ff.exec(["-ss", String(at), "-t", String(end - at), "-i", input, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "sound.pcm"]);
       if(code !== 0){
-        if(at === 0) return { words, loudness, silent: true };
+        if(!read) return { words: [], loudness, silent: true };
         throw new Error("The sound could not be read after " + clock(at) + ".");
       }
       const raw = await ff.readFile("sound.pcm");
@@ -332,29 +328,33 @@ async function listen(ff, input, duration, language, wantWords){
       const samples = new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength >> 1);
       const audio = new Float32Array(samples.length);
       for(let i = 0; i < samples.length; i++) audio[i] = samples[i] / 32768;
-      for(let i = 0; i < audio.length; i += 16000){
-        const stop = Math.min(audio.length, i + 16000);
-        let sum = 0;
-        for(let k = i; k < stop; k++) sum += audio[k] * audio[k];
-        loudness.push(Math.sqrt(sum / (stop - i)));
-      }
-      if(wantWords && !speechError){
-        try{
-          if(!speech){
-            setStatus("Loading the speech engine. The first time can take a few minutes…");
-            speech = startSpeech(u => {
-              if(u.type === "download") setStatus("Downloading the speech engine (first time only)… " + u.percent + "%");
-              if(u.type === "position") setStatus("Listening to your video… " + clock(Math.min(duration, u.seconds)) + " of " + clock(duration));
-            });
-            await speech.ask({ type: "load" });
-          }
-          const answer = await speech.ask({ type: "run", audio, offset: at, language }, [audio.buffer]);
-          words.push(...answer.words);
-        }catch(e){ speechError = e; }
-      }
+      for(let i = 0; i < audio.length; i += RATE) loudness[Math.floor(at + i / RATE)] = rms(audio, i, Math.min(audio.length, i + RATE));
+      read += end - at;
+      if(speechError) continue;
+      try{
+        if(!pool){
+          setStatus("Loading the speech engine. The first time can take a few minutes…");
+          pool = await startPool(
+            percent => setStatus("Downloading the speech engine (first time only)… " + percent + "%"),
+            seconds => { listened += seconds; progress(); });
+          began = performance.now();
+        }
+        let pieces = splitPieces(audio);
+        if(fast) pieces = liveliest(pieces, target);
+        for(const p of pieces){
+          const from = at + p.from / RATE, to = at + p.to / RATE, last = heardParts[heardParts.length-1];
+          if(last && from - last[1] < 0.05) last[1] = to; else heardParts.push([from, to]);
+          if(p.level < 0.0015 || p.to - p.from < RATE / 4) continue;
+          planned += to - from;
+          pool.add({ audio: audio.slice(p.from, p.to), offset: from, seconds: to - from, language });
+        }
+        progress();
+        await pool.settle(8);   // Read the next block while the last few pieces finish.
+      }catch(e){ speechError = e; }
     }
-  }finally{ speech?.stop(); }
-  return { words, loudness, speechError };
+    if(!speechError) try{ await pool.settle(0); }catch(e){ speechError = e; }
+    return { words: speechError ? [] : pool.words(), loudness: Array.from(loudness, v => v || 0), heardParts, speechError };
+  }finally{ pool?.stop(); }
 }
 
 const scaleOf = clip => clip.quality === "720" ? 1 : 1.5;
@@ -472,13 +472,21 @@ el("create").addEventListener("click", async () => {
     const input = INPUT_DIR + "/" + inputName;
     const wantBest = el("pick").value === "best", colour = el("captions").value, language = el("language").value;
     const notes = [];
+    const settings = { duration, target: clipLength, count: requestedCount };
+    const fast = wantBest && el("speed").value === "fast" && duration > 600;
 
     let sound = null;
     if(wantBest || colour){
-      const key = [file.name, file.size, file.lastModified, language].join("|");
+      const key = [file.name, file.size, file.lastModified, language, wantBest ? (fast ? "fast" + clipLength : "full") : "even" + clipLength + "x" + requestedCount].join("|");
       if(heard?.key === key) sound = heard.sound;
       else{
-        sound = await listen(ff, input, duration, language, true);
+        // Evenly spaced clips only need the sound around each clip, for the captions.
+        const ranges = [];
+        for(const c of wantBest ? [{ start: 0, end: duration }] : pickEvenly(settings)){
+          const from = Math.max(0, c.start - 10), to = Math.min(duration, c.end + 10), last = ranges[ranges.length-1];
+          if(last && from <= last[1]) last[1] = to; else ranges.push([from, to]);
+        }
+        sound = await listen(ff, input, ranges, language, fast, clipLength);
         if(!sound.speechError) heard = { key, sound };
       }
       if(sound.silent) notes.push("This video has no sound, so clips are evenly spaced without captions.");
@@ -486,12 +494,11 @@ el("create").addEventListener("click", async () => {
       else if(!sound.words.length) notes.push("No speech was found, so there are no captions" + (wantBest ? " and clips were chosen by loudness" : "") + ".");
     }
 
-    const settings = { duration, target: clipLength, count: requestedCount };
     let clips = [];
-    if(wantBest && sound.words.length) clips = pickFromSpeech({ ...settings, words: sound.words, loudness: sound.loudness });
+    if(wantBest && sound.words.length) clips = pickFromSpeech({ ...settings, words: sound.words, loudness: sound.loudness, heard: fast ? sound.heardParts : null });
     if(wantBest && !clips.length && !sound.silent) clips = pickFromLoudness({ ...settings, loudness: sound.loudness });
     if(!clips.length) clips = pickEvenly(settings);
-    if(clips.length < requestedCount) notes.push("Only " + clips.length + " separate clip(s) of this length fit this video.");
+    if(clips.length < requestedCount) notes.push("Only found " + clips.length + " separate clip(s) of this length." + (fast ? " Try Thorough listening for more." : ""));
 
     if(el("quality").value !== "720" && sourceSize && Math.min(...sourceSize) < 700) notes.push("Your video is only " + sourceSize.join(" x ") + ", so the clips will still look a bit soft. Use the highest quality original you have.");
     const source = { file, duration, name: inputName };

@@ -78,13 +78,15 @@ function shorten(text, max = 70){
   return text.slice(0, max).replace(/\s+\S*$/, "") + "…";
 }
 
-export function pickFromSpeech({ words, loudness, duration, target, count }){
+// heard: optional list of [from, to] ranges that were listened to. Clips never cross a part that was skipped.
+export function pickFromSpeech({ words, loudness, duration, target, count, heard = null }){
   const sentences = toSentences(words);
   const typical = average(loudness.filter(v => v > 0.003));
   const candidates = [];
   for(let i = 0; i < sentences.length; i++){
     for(let j = i; j < sentences.length; j++){
       const length = sentences[j].end - sentences[i].start;
+      if(heard && !heard.some(([from, to]) => sentences[i].start >= from - 0.1 && sentences[j].end <= to + 0.1)) break;
       if(length > target * 1.2) break;
       if(length < target * 0.6) continue;
       const group = sentences.slice(i, j + 1);

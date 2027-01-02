@@ -4,6 +4,7 @@ Turns long videos into short vertical clips with captions. All video and speech 
 
 ## Files
 - `static/index.html` - the page, audio reading and clip rendering (ffmpeg.wasm)
+- `static/speech.js` - shares listening between several workers, and fast mode
 - `static/transcribe-worker.js` - speech to text (Whisper via Transformers.js)
 - `static/highlights.js` - free, rule-based choice of the best moments
 - `static/links.js` - recognises pasted links
