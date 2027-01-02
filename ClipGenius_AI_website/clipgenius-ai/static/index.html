@@ -82,7 +82,7 @@ async function getEngine(){
   await instance.load({
 coreURL,
 wasmURL,
-classWorkerURL: "/static/ffmpeg-worker-files/worker.js"
+classWorkerURL: new URL("/static/ffmpeg-worker-files/worker.js", window.location.origin).href
 });
   engine = instance;
   return engine;
