@@ -1,6 +1,8 @@
 // The clip editor and the quick-post panel.
 import { groupWords, buildTimeline, draw, drawTitle, CAPTION_WIDTH, CAPTION_HEIGHT, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=3";
 
+import { trackSpeaker, panAt } from "/static/track.js?v=1";
+
 const el = id => document.getElementById(id);
 const time = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");
 const MIN = 1, MAX = 180, MARGIN = 30;
@@ -37,9 +39,8 @@ export function openEditor(clip, file, duration, onSave){
     el("edLength").textContent = (d.end - d.start).toFixed(1) + " seconds";
     timeline = d.colour ? buildTimeline(d.words, d.start, d.end) : [];
     video.style.objectFit = d.framing === "fit" ? "contain" : "cover";
-    video.style.objectPosition = d.cropX + "% 50%";
     back.hidden = d.framing !== "fit";
-    el("edCropRow").hidden = d.framing === "fit";
+    el("edCropRow").hidden = d.framing !== "fill";
     el("edCaptionRow").hidden = !d.colour || !d.words.length;
   };
   const listWords = () => {
@@ -57,6 +58,8 @@ export function openEditor(clip, file, duration, onSave){
   const paint = () => {
     if(!open) return;
     if(!video.paused && video.currentTime >= d.end){ video.pause(); video.currentTime = d.start; }
+    const pan = d.framing === "fill" ? d.cropX : d.framing === "follow" && d.path?.keys ? panAt(d.path.keys, video.currentTime) : 50;
+    video.style.objectPosition = pan + "% 50%";
     ctx.clearRect(0, 0, 720, 1280);
     const t = video.currentTime - d.start;
     const now = timeline.find(x => x.group && t >= x.from && t < x.to);
@@ -81,7 +84,17 @@ export function openEditor(clip, file, duration, onSave){
   el("edHook").value = d.hook; el("edHook").oninput = e => { d.hook = e.target.value.trim(); if(d.hook && video.paused) video.currentTime = d.start + 0.1; };
   el("edColour").value = d.colour; el("edColour").onchange = e => { d.colour = e.target.value; refresh(); };
   el("edHeight").value = d.captionY; el("edHeight").oninput = e => { d.captionY = Number(e.target.value); };
-  el("edFraming").value = d.framing; el("edFraming").onchange = e => { d.framing = e.target.value; refresh(); };
+  el("edFraming").value = d.framing; el("edFraming").onchange = async e => {
+    d.framing = e.target.value; refresh();
+    if(d.framing !== "follow" || d.path) return;
+    const { start, end } = d;
+    el("edSave").disabled = true;
+    try{
+      d.path = await trackSpeaker(file, start, end, s => { if(open) el("edNote").textContent = "Finding the person talking… " + Math.round(s * 100) + "%"; });
+      if(open) el("edNote").textContent = d.path.keys ? "" : "No face was found in this clip, so it stays in the centre.";
+    }catch(_){ if(open) el("edNote").textContent = "Face tracking could not start."; }
+    finally{ if(open) el("edSave").disabled = false; }
+  };
   el("edQuality").value = d.quality; el("edQuality").onchange = e => { d.quality = e.target.value; };
   el("edCrop").value = d.cropX; el("edCrop").oninput = e => { d.cropX = Number(e.target.value); refresh(); };
 

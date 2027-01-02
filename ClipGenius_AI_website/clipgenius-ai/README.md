@@ -8,6 +8,7 @@ Turns long videos into short vertical clips with captions. All video and speech 
 - `static/transcribe-worker.js` - speech to text (Whisper via Transformers.js)
 - `static/highlights.js` - free, rule-based choice of the best moments
 - `static/links.js` - recognises pasted links
+- `static/track.js` - follows the person talking (MediaPipe Face Landmarker)
 - `static/editor.js` - clip editor and quick-post panel
 - `static/captions.js` - word-by-word captions
 - `static/ffmpeg-worker-files/` - needed by the video engine, do not delete
@@ -25,4 +26,4 @@ Turns long videos into short vertical clips with captions. All video and speech 
 - Speed depends on the visitor's computer. Desktop Chrome works best.
 - Highlights come from fixed rules (strongest in English), not a language model.
 - Captions can contain mistakes, so check clips before posting.
-- Framing is fixed; faces are not tracked.
+- Face tracking can miss small, turned or covered faces, and people who talk over each other.

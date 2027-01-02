@@ -107,7 +107,7 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
   </div>
   <div>
    <label for="framing">7. Framing</label>
-   <select id="framing"><option value="fill" selected>Fill the screen (crops the sides)</option><option value="fit">Show whole picture, blurred background</option></select>
+   <select id="framing"><option value="follow" selected>Follow the person talking</option><option value="fill">Fill the screen (crops the sides)</option><option value="fit">Show whole picture, blurred background</option></select>
   </div>
   <div>
    <label for="quality">8. Video quality</label>
@@ -136,7 +136,7 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
    <label for="edEnd">End</label><input id="edEnd" type="range">
    <label for="edHook">Headline for the first 4 seconds (optional)</label><input id="edHook" type="text" maxlength="90" placeholder="Wait for the end…">
    <label for="edFraming">Framing</label>
-   <select id="edFraming"><option value="fill">Fill the screen</option><option value="fit">Whole picture, blurred background</option></select>
+   <select id="edFraming"><option value="follow">Follow the person talking</option><option value="fill">Fill the screen</option><option value="fit">Whole picture, blurred background</option></select>
    <div id="edCropRow"><label for="edCrop">Move the picture left or right</label><input id="edCrop" type="range" min="0" max="100" step="1"></div>
    <label for="edQuality">Video quality</label>
    <select id="edQuality"><option value="720">720p (fastest)</option><option value="1080">1080p full HD</option><option value="1080s">1080p sharpened (for soft or older videos)</option></select>
@@ -164,7 +164,8 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
 import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=2";
 import { RATE, rms, splitPieces, liveliest, startPool } from "/static/speech.js?v=1";
 import { makeCaptionFiles, makeTitleFile, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=3";
-import { openEditor, openPost } from "/static/editor.js?v=2";
+import { openEditor, openPost } from "/static/editor.js?v=3";
+import { trackSpeaker, panFormula } from "/static/track.js?v=1";
 import { readLink } from "/static/links.js?v=2";
 const el = id => document.getElementById(id);
 let engine = null;
@@ -259,7 +260,7 @@ function addResult(blob, filename, clip, source){
       try{
         const ff = await getEngine();
         await attachInput(ff, source.file, source.name);
-        blob = await renderClip(ff, INPUT_DIR + "/" + source.name, draft);
+        blob = await renderClip(ff, INPUT_DIR + "/" + source.name, draft, source.file);
         clip = draft;
         show();
         setStatus("Your clip has been updated.");
@@ -277,7 +278,15 @@ function addResult(blob, filename, clip, source){
 }
 
 // Makes one finished video from a clip's settings.
-async function renderClip(ff, input, clip){
+async function renderClip(ff, input, clip, file){
+  if(clip.framing === "follow" && !(clip.path && clip.path.from <= clip.start + 0.01 && clip.path.to >= clip.end - 0.01)){
+    const was = phase;
+    phase = "";
+    try{ clip.path = await trackSpeaker(file, clip.start, clip.end, share => report(was + " finding the person talking " + Math.round(share * 100) + "%")); }
+    catch(e){ console.warn("Face tracking failed", e); clip.path = { from: clip.start, to: clip.end, keys: null, failed: true }; }
+    phase = was;
+    report(was);
+  }
   const folder = "/overlay", output = "finished.mp4", files = [];
   const captions = clip.colour && clip.words.length ? await makeCaptionFiles(clip.words, clip, clip.colour, folder, scaleOf(clip)) : null;
   if(captions) files.push(...captions);
@@ -365,7 +374,7 @@ function renderArgs(input, clip, output, captionList, title){
   const sharpen = clip.quality === "1080s" ? ",unsharp=5:5:0.8:3:3:0" : "";
   let graph = clip.framing === "fit"
     ? `[0:v:0]fps=30,split[a][b];[a]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=5,scale=${W}:${H},setsar=1[bg];[b]scale=${W}:${H}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos${sharpen},setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[v]`
-    : `[0:v:0]fps=30,scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H}:(iw-${W})*${clip.cropX / 100}:(ih-${H})/2${sharpen},setsar=1[v]`;
+    : `[0:v:0]fps=30,scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H}:(iw-${W})*${clip.framing === "follow" ? (clip.path?.keys ? "'" + panFormula(clip.path.keys, clip.start, clip.end) + "'" : "0.5") : clip.cropX / 100}:(ih-${H})/2${sharpen},setsar=1[v]`;
   const extra = [];
   let last = "[v]", n = 1;
   if(captionList){ extra.push("-f", "concat", "-safe", "0", "-i", captionList); graph += `;[${n++}:v]format=rgba[c];${last}[c]overlay=0:${clip.captionY * k}[vc]`; last = "[vc]"; }
@@ -502,12 +511,17 @@ el("create").addEventListener("click", async () => {
 
     if(el("quality").value !== "720" && sourceSize && Math.min(...sourceSize) < 700) notes.push("Your video is only " + sourceSize.join(" x ") + ", so the clips will still look a bit soft. Use the highest quality original you have.");
     const source = { file, duration, name: inputName };
+    let lost = false, noFace = 0;
     for(let i = 0; i < clips.length; i++){
       const clip = { ...clips[i], words: sound?.words || [], colour, framing: el("framing").value, quality: el("quality").value, cropX: 50, captionY: 800, hook: "" };
       phase = "Making clip " + (i+1) + " of " + clips.length + "…";
       setStatus(phase);
-      addResult(await renderClip(ff, input, clip), "clipgenius-clip-" + (i+1) + ".mp4", clip, source);
+      addResult(await renderClip(ff, input, clip, file), "clipgenius-clip-" + (i+1) + ".mp4", clip, source);
+      if(clip.path?.failed) lost = true;
+      else if(clip.framing === "follow" && !clip.path.keys) noFace++;
     }
+    if(lost) notes.push("Face tracking could not start, so clips are framed in the centre.");
+    else if(noFace) notes.push("No face to follow in " + noFace + " clip(s), so those are framed in the centre.");
     setStatus(["Finished! Check, edit or post your clips. Download them before closing this page.", ...notes].join("\n"));
   }catch(error){
     setStatus("Sorry, processing stopped.\n" + (error && error.message ? error.message : String(error)) + "\n\nTry an MP4 in desktop Chrome. If it still fails, copy this message so we can troubleshoot it.");
