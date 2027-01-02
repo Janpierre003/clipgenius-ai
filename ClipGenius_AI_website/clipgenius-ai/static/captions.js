@@ -2,6 +2,9 @@
 
 export const CAPTION_WIDTH = 720;
 export const CAPTION_HEIGHT = 260;
+export const TITLE_Y = 150;
+export const TITLE_HEIGHT = 300;
+export const TITLE_SECONDS = 4;
 const PAD = 40;
 
 export function groupWords(words){
@@ -45,7 +48,7 @@ export function buildTimeline(words, clipStart, clipEnd){
   return out;
 }
 
-function draw(ctx, group, active, colour){
+export function draw(ctx, group, active, colour){
   ctx.clearRect(0, 0, CAPTION_WIDTH, CAPTION_HEIGHT);
   if(!group) return;
   const texts = group.map(w => w.text.replace(/[.,;:…]+$/, "").toUpperCase());
@@ -81,6 +84,39 @@ function draw(ctx, group, active, colour){
       ctx.fillText(item.text, left + item.x, y);
     });
   });
+}
+
+// Headline shown over the first few seconds: black text on white boxes.
+export function drawTitle(ctx, text){
+  ctx.clearRect(0, 0, CAPTION_WIDTH, TITLE_HEIGHT);
+  let size = 54, lines;
+  for(; size >= 26; size -= 4){
+    ctx.font = `800 ${size}px "Segoe UI", Inter, Arial, sans-serif`;
+    lines = [""];
+    for(const word of text.trim().split(/\s+/)){
+      const next = (lines[lines.length-1] + " " + word).trim();
+      if(lines[lines.length-1] && ctx.measureText(next).width > CAPTION_WIDTH - 140) lines.push(word);
+      else lines[lines.length-1] = next;
+    }
+    if(lines.length <= 3 && lines.every(l => ctx.measureText(l).width <= CAPTION_WIDTH - 140)) break;
+  }
+  const row = size * 1.45, top = (TITLE_HEIGHT - row * lines.length) / 2;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#fff";
+  lines.forEach((l, i) => {
+    const w = ctx.measureText(l).width + 44;
+    ctx.beginPath(); ctx.roundRect((CAPTION_WIDTH - w) / 2, top + i * row - 1, w, row + 2, 14); ctx.fill();
+  });
+  ctx.fillStyle = "#111";
+  lines.forEach((l, i) => ctx.fillText(l, (CAPTION_WIDTH - ctx.measureText(l).width) / 2, top + (i + 0.52) * row));
+}
+
+export async function makeTitleFile(text, path){
+  const canvas = document.createElement("canvas");
+  canvas.width = CAPTION_WIDTH; canvas.height = TITLE_HEIGHT;
+  drawTitle(canvas.getContext("2d"), text);
+  const blob = await new Promise(done => canvas.toBlob(done, "image/png"));
+  return { path, data: new Uint8Array(await blob.arrayBuffer()) };
 }
 
 // Returns the images plus an ffmpeg "concat" playlist that times them.

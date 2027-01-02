@@ -43,6 +43,27 @@ button:disabled{opacity:.55;cursor:wait}
 #help p{margin:0;color:#b9c4dd}
 .note{font-size:13px;color:#9eacc8;line-height:1.55;margin:18px 0 0}
 .pill{display:inline-block;border:1px solid #39496c;border-radius:999px;padding:5px 10px;color:#c7d2ee;font-size:12px;margin:12px 5px 0 0}
+.actions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions .download{grid-column:1/-1;margin:0}
+.actions button,.quiet{margin:0;padding:11px;background:#26315a;border:1px solid #3c4771;border-radius:10px;font-weight:650}
+dialog{width:min(860px,calc(100% - 20px));max-height:calc(100dvh - 20px);border:1px solid #3c4771;border-radius:18px;background:#121a2f;color:#f5f7ff;padding:20px}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 14px;font-size:20px}
+dialog label{margin:12px 0 6px;font-size:14px}
+dialog input[type=text],dialog textarea{width:100%;font:inherit;border:1px solid #39496c;background:#0c1428;color:#f6f8ff;border-radius:10px;padding:10px}
+dialog input[type=range]{width:100%;accent-color:#8b7bff}
+.edit{display:grid;grid-template-columns:minmax(200px,290px) 1fr;gap:22px}
+.stage{position:relative;aspect-ratio:9/16;background:#000;border-radius:12px;overflow:hidden}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#edBack{filter:blur(8px);transform:scale(1.1)}
+#edWords{display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto}
+#edWords input{width:150px;flex:1 0 130px;font:inherit;font-size:14px;border:1px solid #39496c;background:#0c1428;color:#f6f8ff;border-radius:8px;padding:8px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#b9c4dd}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.buttons button{flex:1 1 130px;margin:0}
+.status{min-height:1.5em;margin:12px 0 0;color:#c9c1ff;font-size:14px;line-height:1.5}
+[hidden]{display:none!important}
+@media(max-width:600px){.edit{grid-template-columns:1fr}.stage{width:min(210px,100%);margin:0 auto}}
 @media(max-width:600px){main{padding:24px 13px}.grid{grid-template-columns:1fr}.panel{padding:18px}}
 </style>
 </head>
@@ -96,14 +117,51 @@ button:disabled{opacity:.55;cursor:wait}
  <p class="note">The first run downloads the video engine and a speech model from public servers, which may take a few minutes. Long videos take longer to listen to. Desktop Chrome works best. Keep this tab open until you have downloaded your clips.</p>
 </section>
 </main>
+<dialog id="editor" aria-labelledby="edHeading">
+ <h2 id="edHeading">Edit clip</h2>
+ <div class="edit">
+  <div>
+   <div class="stage"><canvas id="edBack" width="90" height="160"></canvas><video id="edVideo" playsinline preload="auto"></video><canvas id="edLayer" width="720" height="1280"></canvas></div>
+   <button id="edPlay" type="button" class="quiet" style="margin-top:10px">Play clip</button>
+  </div>
+  <div>
+   <div class="row"><span>Start <b id="edStartText"></b></span><span id="edLength"></span><span>End <b id="edEndText"></b></span></div>
+   <label for="edStart">Start</label><input id="edStart" type="range">
+   <label for="edEnd">End</label><input id="edEnd" type="range">
+   <label for="edHook">Headline for the first 4 seconds (optional)</label><input id="edHook" type="text" maxlength="90" placeholder="Wait for the end…">
+   <label for="edFraming">Framing</label>
+   <select id="edFraming"><option value="fill">Fill the screen</option><option value="fit">Whole picture, blurred background</option></select>
+   <div id="edCropRow"><label for="edCrop">Move the picture left or right</label><input id="edCrop" type="range" min="0" max="100" step="1"></div>
+   <label for="edColour">Caption colour</label>
+   <select id="edColour"><option value="#ffe600">Yellow highlight</option><option value="#3dff7a">Green highlight</option><option value="#c79bff">Purple highlight</option><option value="">No captions</option></select>
+   <div id="edCaptionRow">
+    <label for="edHeight">Caption height</label><input id="edHeight" type="range" min="450" max="960" step="10">
+    <label>Fix caption words (clear a box to remove it)</label><div id="edWords"></div>
+   </div>
+  </div>
+ </div>
+ <p id="edNote" class="status" role="status" aria-live="polite"></p>
+ <div class="buttons"><button id="edCancel" type="button" class="quiet">Cancel</button><button id="edSave" type="button">Save changes</button></div>
+</dialog>
+<dialog id="post" aria-labelledby="postHeading">
+ <h2 id="postHeading">Post this clip</h2>
+ <label for="postText">Caption</label><textarea id="postText" rows="3"></textarea>
+ <div class="buttons"><button id="postShare" type="button">Share to an app…</button></div>
+ <div class="buttons"><button id="postTikTok" type="button">TikTok</button><button id="postYouTube" type="button">YouTube Shorts</button><button id="postInstagram" type="button">Instagram Reels</button></div>
+ <p class="note">Each button downloads the clip, copies the caption and opens the upload page. You press Post yourself.</p>
+ <p id="postNote" class="status" role="status" aria-live="polite"></p>
+ <div class="buttons"><button id="postClose" type="button" class="quiet">Close</button></div>
+</dialog>
 <script type="module">
 import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=1";
-import { makeCaptionFiles } from "/static/captions.js?v=1";
+import { makeCaptionFiles, makeTitleFile, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=2";
+import { openEditor, openPost } from "/static/editor.js?v=1";
 import { readLink } from "/static/links.js?v=2";
 const el = id => document.getElementById(id);
 let engine = null;
 let busy = false;
 let phase = "";
+let report = text => setStatus(text);   // Where progress is shown.
 let heard = null;   // Last transcript, so changing settings does not mean listening again.
 const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024;
 const INPUT_DIR = "/input";
@@ -129,7 +187,7 @@ async function getEngine(){
   const instance = new FFmpeg();
   instance.on("progress", ({progress}) => {
     if (busy && phase && Number.isFinite(progress)) {
-      setStatus(phase + " " + Math.max(0, Math.min(100, Math.round(progress*100))) + "%");
+      report(phase + " " + Math.max(0, Math.min(100, Math.round(progress*100))) + "%");
     }
   });
   const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
@@ -165,20 +223,67 @@ function getDuration(file){
 
 const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
-function addResult(blob, filename, clip){
-  const url = URL.createObjectURL(blob);
-  const card = document.createElement("article");
-  card.className = "clip";
-  const video = document.createElement("video");
-  video.src = url; video.controls = true; video.playsInline = true; video.preload = "metadata";
-  const title = document.createElement("h2");
-  title.textContent = clip.title || "Clip from " + clock(clip.start);
-  const why = document.createElement("p");
-  why.textContent = clock(clip.start) + " to " + clock(clip.end) + (clip.reasons.length ? " · " + clip.reasons.join(", ") : "");
-  const a = document.createElement("a");
-  a.className = "download"; a.href = url; a.download = filename; a.textContent = "Download";
-  card.append(video, title, why, a);
+function addResult(blob, filename, clip, source){
+  let url = "";
+  const make = (tag, text = "", kind = "") => { const n = document.createElement(tag); n.textContent = text; n.className = kind; return n; };
+  const card = make("article", "", "clip"), video = make("video"), title = make("h2"), why = make("p");
+  const actions = make("div", "", "actions"), a = make("a", "Download", "download"), edit = make("button", "Edit"), post = make("button", "Post");
+  video.controls = true; video.playsInline = true; video.preload = "metadata";
+  edit.type = post.type = "button";
+  const show = () => {
+    if(url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    video.src = a.href = url;
+    a.download = filename;
+    title.textContent = clip.hook || clip.title || "Clip from " + clock(clip.start);
+    why.textContent = clock(clip.start) + " to " + clock(clip.end) + (clip.reasons.length ? " · " + clip.reasons.join(", ") : "");
+  };
+  edit.onclick = () => {
+    if(busy){ setStatus(el("status").textContent.replace(/\nYou can edit.*$/, "") + "\nYou can edit once all the clips are finished."); return; }
+    video.pause();
+    openEditor(clip, source.file, source.duration, async (draft, tell) => {
+      if(busy) throw new Error("Another clip is still being made. Please wait for it to finish.");
+      busy = true; el("create").disabled = true;
+      phase = "Updating your clip…"; report = tell;
+      try{
+        const ff = await getEngine();
+        await attachInput(ff, source.file, source.name);
+        blob = await renderClip(ff, INPUT_DIR + "/" + source.name, draft);
+        clip = draft;
+        show();
+        setStatus("Your clip has been updated.");
+      }finally{
+        if(engine) await detachInput(engine);
+        phase = ""; report = setStatus; busy = false; el("create").disabled = false;
+      }
+    });
+  };
+  post.onclick = () => { video.pause(); openPost(clip, blob, filename, () => a.click()); };
+  actions.append(edit, post, a);
+  card.append(video, title, why, actions);
+  show();
   el("results").appendChild(card);
+}
+
+// Makes one finished video from a clip's settings.
+async function renderClip(ff, input, clip){
+  const folder = "/overlay", output = "finished.mp4", files = [];
+  const captions = clip.colour && clip.words.length ? await makeCaptionFiles(clip.words, clip, clip.colour, folder) : null;
+  if(captions) files.push(...captions);
+  if(clip.hook) files.push(await makeTitleFile(clip.hook, folder + "/title.png"));
+  const written = [];
+  try{
+    if(files.length){
+      await ff.createDir(folder);
+      for(const f of files){ await ff.writeFile(f.path, f.data); written.push(f.path); }
+    }
+    const code = await ff.exec(renderArgs(input, clip, output, captions && folder + "/list.txt", clip.hook && folder + "/title.png"));
+    if(code !== 0) throw new Error("The video engine could not make this clip.");
+    return new Blob([await ff.readFile(output)], { type: "video/mp4" });
+  }finally{
+    for(const path of [...written, output]) try{ await ff.deleteFile(path); }catch(_){}
+    if(files.length) try{ await ff.deleteDir(folder); }catch(_){}
+  }
 }
 
 // Talks to the speech worker, one request at a time.
@@ -246,15 +351,18 @@ async function listen(ff, input, duration, language, wantWords){
   return { words, loudness, speechError };
 }
 
-function renderArgs(input, clip, framing, output, captionList){
+function renderArgs(input, clip, output, captionList, title){
   const length = (clip.end - clip.start).toFixed(3);
-  let graph = framing === "fit"
+  let graph = clip.framing === "fit"
     ? "[0:v:0]split[a][b];[a]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=5,scale=720:1280,setsar=1[bg];[b]scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30[v]"
-    : "[0:v:0]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30[v]";
-  graph += captionList ? ";[1:v]format=rgba[c];[v][c]overlay=0:800,format=yuv420p[out]" : ";[v]format=yuv420p[out]";
+    : "[0:v:0]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280:(iw-720)*" + (clip.cropX / 100) + ":(ih-1280)/2,setsar=1,fps=30[v]";
+  const extra = [];
+  let last = "[v]", n = 1;
+  if(captionList){ extra.push("-f", "concat", "-safe", "0", "-i", captionList); graph += `;[${n++}:v]format=rgba[c];${last}[c]overlay=0:${clip.captionY}[vc]`; last = "[vc]"; }
+  if(title){ extra.push("-i", title); graph += `;[${n++}:v]format=rgba[t];${last}[t]overlay=0:${TITLE_Y}:enable='lt(t,${TITLE_SECONDS})'[vt]`; last = "[vt]"; }
+  graph += `;${last}format=yuv420p[out]`;
   return [
-    "-ss", clip.start.toFixed(3), "-t", length, "-i", input,
-    ...(captionList ? ["-f", "concat", "-safe", "0", "-i", captionList] : []),
+    "-ss", clip.start.toFixed(3), "-t", length, "-i", input, ...extra,
     "-filter_complex", graph, "-map", "[out]", "-map", "0:a:0?", "-t", length,
     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
     "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output
@@ -375,24 +483,14 @@ el("create").addEventListener("click", async () => {
     if(!clips.length) clips = pickEvenly(settings);
     if(clips.length < requestedCount) notes.push("Only " + clips.length + " separate clip(s) of this length fit this video.");
 
+    const source = { file, duration, name: inputName };
     for(let i = 0; i < clips.length; i++){
-      const clip = clips[i], output = "clipgenius-clip-" + (i+1) + ".mp4", folder = "/captions" + i;
+      const clip = { ...clips[i], words: sound?.words || [], colour, framing: el("framing").value, cropX: 50, captionY: 800, hook: "" };
       phase = "Making clip " + (i+1) + " of " + clips.length + "…";
       setStatus(phase);
-      const files = colour && sound?.words.length ? await makeCaptionFiles(sound.words, clip, colour, folder) : null;
-      if(files){
-        await ff.createDir(folder);
-        for(const f of files) await ff.writeFile(f.path, f.data);
-      }
-      const code = await ff.exec(renderArgs(input, clip, el("framing").value, output, files ? folder + "/list.txt" : null));
-      if(files) for(const f of files) await ff.deleteFile(f.path);
-      if(files) await ff.deleteDir(folder);
-      if(code !== 0) throw new Error("The video engine could not render clip " + (i+1) + ".");
-      const data = await ff.readFile(output);
-      addResult(new Blob([data], {type:"video/mp4"}), output, clip);
-      await ff.deleteFile(output);
+      addResult(await renderClip(ff, input, clip), "clipgenius-clip-" + (i+1) + ".mp4", clip, source);
     }
-    setStatus(["Finished! Check your clips, then download them before closing this page.", ...notes].join("\n"));
+    setStatus(["Finished! Check, edit or post your clips. Download them before closing this page.", ...notes].join("\n"));
   }catch(error){
     setStatus("Sorry, processing stopped.\n" + (error && error.message ? error.message : String(error)) + "\n\nTry an MP4 in desktop Chrome. If it still fails, copy this message so we can troubleshoot it.");
   }finally{

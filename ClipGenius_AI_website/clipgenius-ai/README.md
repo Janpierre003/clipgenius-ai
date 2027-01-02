@@ -7,6 +7,7 @@ Turns long videos into short vertical clips with captions. All video and speech 
 - `static/transcribe-worker.js` - speech to text (Whisper via Transformers.js)
 - `static/highlights.js` - free, rule-based choice of the best moments
 - `static/links.js` - recognises pasted links
+- `static/editor.js` - clip editor and quick-post panel
 - `static/captions.js` - word-by-word captions
 - `static/ffmpeg-worker-files/` - needed by the video engine, do not delete
 - `app/main.py` - small web server
