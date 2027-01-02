@@ -1,222 +1,224 @@
-import os
-import uuid
-import subprocess
-import threading
-from pathlib import Path
-from typing import Dict, Any, List
+[GENERAL]
+Version=2
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
-from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
+[DISPLAY]
+;GPUAdapterInfo => Video adapter hash DeviceInstanceID
+;GPUAdapterSelectMode => 0 select by index (GPUAdapter) / 1 select by GPUAdapterInfo
+;InitialWindowPositionX/Y => -1 for centering
+;FPSLimit => Limit the game's fps. Minimum of 30fps. Anything below will disable the fps limit.
+;NVReflex. 0 : Disable, 1 : ReflexOn, 2 - ReflexWithBoost
+;NVReflexIndicator => Enables the in-game latency metrics indication.
+;Console => Enables the in-game console which is mapped to `/~. Will only work if the key is not already mapped.
+GPUInfo=1073669245
+GPUAdapter=0
+GPUAdapterInfo=-738965488
+GPUAdapterSelectMode=0
+InitialWindowPositionX=8
+InitialWindowPositionY=31
+Brightness=74.000000
+FPSLimit=165
+NVReflex=0
+NVReflexIndicator=0
+Console=0
 
-APP_DIR = Path(__file__).resolve().parent.parent
-STATIC_DIR = APP_DIR / "static"
-UPLOAD_DIR = Path(os.getenv("CLIPGENIUS_UPLOAD_DIR", "/tmp/clipgenius_uploads"))
-WORK_DIR = Path(os.getenv("CLIPGENIUS_WORK_DIR", "/tmp/clipgenius_work"))
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-WORK_DIR.mkdir(parents=True, exist_ok=True)
+[HARDWARE_INFO]
+GPUVendor=NVIDIA
+GPUDeviceId=0x2702
+GPUSubSysId=0x470219da
+GPUDedicatedMemoryMB=16045
+GPUScore=34717.000000
+GPUScoreConf=0.800000
+SystemMemoryMB=32557
+CPUScore=10000.000000
+HardwareNotificationEnable=1
 
-MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "10240")) * 1024 * 1024
-CHUNK_SIZE = 1024 * 1024
-WHISPER_MODEL = os.getenv("WHISPER_MODEL", "tiny")
-jobs: Dict[str, Dict[str, Any]] = {}
-jobs_lock = threading.Lock()
-model_instance = None
-model_lock = threading.Lock()
+[DISPLAY_SETTINGS]
+;ResolutionXXX    => 0 for autodetection
+;RefreshRate      => 0 will let DirectX pick it
+;WindowMode       => 0 fullscreen / 1 windowed / 2 borderless
+;AspectRatio      => 0 display / 1 resolution / 2..N as options
+;VSync            => 0 disabled / 1 frame / 2 frames
+;UseLetterbox     => 0 disabled / 1 enabled
+;DefaultFOV       => Default vertical field of view (degrees)
+Monitor=0
+ResolutionWidth=1920
+ResolutionHeight=1080
+RefreshRate=359.985992
+WindowMode=0
+AspectRatio=5
+VSync=0
+UseLetterbox=0
+DefaultFOV=86.000000
+EnableAMDMultiDraw=1
+EnableIntelMultiDraw=1
 
-ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
-ALLOWED_CONTENT_TYPES = {
-    "video/mp4", "video/quicktime", "video/webm",
-    "video/x-matroska", "application/octet-stream"
-}
+[QUALITY]
+OverallQualityLevelName=Custom
 
-app = FastAPI(title="ClipGenius AI")
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+[CUSTOM_QUALITY]
+AntiAliasing=4
+Atmospheric=-1
+Geometry=1
+Lighting=2
+Shadow=1
+Sharpness=20
+Texture=3
+VFX=4
+TextureFiltering=0
+Reflection=2
+AO=0
+LensEffects=0
+DOF=0
+AdaptiveRenderScalingTargetFPS=0
+RenderScalingFactor=0
+DLSSPerfQual=2
+FSR2PerfQual=2
+FSRPerfQual=2
+TextureStreaming=3
+TextureVRAMLimit=5
+TemporalUpscalerMode=0
+Upscaler=0
 
-@app.get("/", response_class=HTMLResponse)
-async def home():
-    return FileResponse(STATIC_DIR / "index.html")
+[READ_ONLY]
+EngineSettingsVersion=2
+DefaultValuesVersion=12
 
-@app.get("/api/health")
-async def health():
-    return {"status": "ok", "service": "ClipGenius AI", "stage": 3}
+[INPUT]
+RawInputMouseKeyboard=0
+InvertAxisY=0
+InvertMouseAxisY=0
+Rumble=0
+YawSensitivity=100
+PitchSensitivity=100
+DeadzoneLeftStick=5
+DeadzoneRightStick=5
+DeadzoneTriggerLeft=25
+DeadzoneTriggerRight=25
+DeadzoneSwitchInputStick=30
+ControllerStickRotationCurve=0
+MouseSensitivity=50
+MouseYawSensitivity=9
+MousePitchSensitivity=9
+MouseSensitivityMultiplierUnit=0.020000
+MouseScroll=0
+XFactorAiming=0.020000
+ToggleAim=0
+ToggleAimGamepad=0
+ToggleLean=1
+ToggleSprint=1
+ToggleCrouch=1
+ToggleProne=1
+ToggleWalk=0
+ToggleDroneBoost=0
+ToggleGadgetDeploymentGamepad=1
+ToggleGadgetDeploymentKeyboard=1
+AimDownSights=50
+ADSGamepadUseSpecific=1
+ADSGamepadSensitivityGlobal=45
+ADSGamepadSensitivity1x=30
+ADSGamepadSensitivity1xHalf=35
+ADSGamepadSensitivity2x=40
+ADSGamepadSensitivity2xHalf=40
+ADSGamepadSensitivity3x=50
+ADSGamepadSensitivity4x=50
+ADSGamepadSensitivity5x=50
+ADSGamepadSensitivity12x=50
+ADSGamepadSensitivity8x=50
+ADSGamepadMultiplierUnit=0.010000
+AdvancedGamepadOptions=0
+GamepadHorizontalFullTiltBoostModifier=50
+GamepadVerticalFullTiltBoostModifier=50
+FullTiltBoostRampupDelay=0.000000
+GamepadFullTiltBoostRampupTime=0.350000
+ADSGamepadHorizontalFullTiltBoostModifier=20
+ADSGamepadVerticalFullTiltBoostModifier=15
+ADSFullTiltBoostRampupDelay=0.250000
+ADSGamepadFullTiltBoostRampupTime=1.000000
+OuterDeadzoneRightStick=0
+GamepadLookDampeningTime=0.000000
+AimDownSightsMouse=50
+ADSMouseUseSpecific=1
+ADSMouseSensitivityGlobal=46
+ADSMouseSensitivity1x=35
+ADSMouseSensitivity1xHalf=65
+ADSMouseSensitivity2x=76
+ADSMouseSensitivity2xHalf=62
+ADSMouseSensitivity3x=106
+ADSMouseSensitivity4x=75
+ADSMouseSensitivity5x=80
+ADSMouseSensitivity12x=80
+ADSMouseSensitivity8x=80
+ADSMouseMultiplierUnit=0.020000
+ControlSchemeIndex=0
+ControllerInputDevice=1
 
-def get_whisper_model():
-    global model_instance
-    with model_lock:
-        if model_instance is None:
-            from faster_whisper import WhisperModel
-            # CPU/int8 keeps memory use lower on typical web instances.
-            model_instance = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
-        return model_instance
+[AUDIO]
+;Dynamic Range mode: (0) Hi-Fi, (1) TV, (2) Night Mode
+;VoiceChatCaptureMode => 0 Auto / 1 Manual / 2 Push to talk
+SubtitleType=1
+Subtitle=1
+MasterVolume=60.000000
+MenuMusicVolume=0.000000
+InGameMusicVolume=0.000000
+MenuSFXVolume=69.000000
+InGameSFXVolume=60.000000
+VoiceVolume=82.000000
+DynamicRangeMode=0
+MonoOutput=0
+VoiceChatEnabled=0
+VoiceChatPlaybackLevel=88
+VoiceChatCaptureThresholdV2=30
+VoiceChatCaptureMode=2
+VoiceChatCaptureLevel=80
+Mute=0
+VoiceChatMuteAll=0
+VoiceChatTeamOnly=1
+AudioInputVoiceChatDevice=-1
+AudioOutputVoiceChatDevice=2078607048
+AudioOutputDevice=2078607048
 
-def score_text(text: str) -> float:
-    """Simple transparent first-pass heuristic, not an LLM judgement."""
-    lower = text.lower()
-    terms = [
-        "important", "secret", "amazing", "crazy", "unbelievable", "never",
-        "best", "worst", "mistake", "problem", "solution", "remember",
-        "tip", "trick", "why", "how", "finally", "love", "hate", "wow",
-        "shocking", "surprise", "actually", "incredible"
-    ]
-    score = sum(1.0 for term in terms if term in lower)
-    score += min(text.count("!"), 3) * 0.8
-    score += min(text.count("?"), 2) * 0.4
-    if len(text.split()) >= 12:
-        score += 0.5
-    return score
+[GAMEPLAY]
+GameplayPingEnable=1
 
-def create_highlights(segments: List[Dict[str, Any]], wanted: int, duration: int):
-    if not segments:
-        return []
-    # Create candidate windows anchored at transcript segment starts.
-    total_end = max(float(s["end"]) for s in segments)
-    window = min(float(duration), max(8.0, total_end))
-    candidates = []
-    step = max(5.0, window * 0.5)
-    start = 0.0
-    while start < total_end:
-        end = min(start + window, total_end)
-        selected = [s for s in segments if float(s["start"]) < end and float(s["end"]) > start]
-        if selected and end - start >= min(5.0, window * 0.5):
-            text = " ".join(s["text"] for s in selected).strip()
-            # Prefer windows with informative language and a reasonable amount of speech.
-            words = len(text.split())
-            score = sum(score_text(s["text"]) for s in selected)
-            score += min(words / 35.0, 2.0)
-            if words:
-                candidates.append({
-                    "start": round(start, 2),
-                    "end": round(end, 2),
-                    "score": round(score, 2),
-                    "transcript_excerpt": text[:500]
-                })
-        start += step
-    candidates.sort(key=lambda x: x["score"], reverse=True)
-    chosen = []
-    for item in candidates:
-        # Avoid selecting heavily overlapping suggestions.
-        if all(item["end"] <= c["start"] or item["start"] >= c["end"] for c in chosen):
-            chosen.append(item)
-        if len(chosen) >= wanted:
-            break
-    chosen.sort(key=lambda x: x["start"])
-    return chosen
+[ACCESSIBILITY]
+AccessibilityColorMode=1
+PositiveColorIndex=0
+NegativeColorIndex=1
+ObjectiveColorIndex=0
+PingColorIndex=0
+TeamColorAllyIndex=0
+TeamColorEnemyIndex=2
+StunVFXMode=0
+TinnitusSFXMode=1
+HearingFatigueAid=1
 
-def process_video(job_id: str, video_path: str):
-    try:
-        with jobs_lock:
-            jobs[job_id]["status"] = "extracting_audio"
-            jobs[job_id]["message"] = "Extracting audio from your video."
-        audio_path = WORK_DIR / f"{job_id}.wav"
-        command = [
-            "ffmpeg", "-y", "-i", video_path, "-vn", "-ac", "1",
-            "-ar", "16000", "-c:a", "pcm_s16le", str(audio_path)
-        ]
-        completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        if completed.returncode != 0 or not audio_path.exists():
-            raise RuntimeError("FFmpeg could not read this video or extract its audio.")
+[ONLINE]
+;DataCenterHint => 
+;    default (ping based)
+;    gamelift/ap-southeast-2
+;    gamelift/ap-northeast-1
+;    gamelift/ap-northeast-3
+;    gamelift/ap-northeast-2
+;    gamelift/ap-east-1
+;    gamelift/ap-southeast-1
+;    gamelift/ap-south-1
+;    gamelift/eu-north-1
+;    gamelift/eu-west-1
+;    gamelift/eu-west-2
+;    gamelift/eu-central-1
+;    gamelift/eu-west-3
+;    gamelift/eu-south-1
+;    gamelift/af-south-1
+;    gamelift/sa-east-1
+;    gamelift/us-east-1
+;    gamelift/us-east-2
+;    gamelift/ca-central-1
+;    gamelift/us-west-1
+;    gamelift/us-west-2
+;    playfab/uaenorth
 
-        with jobs_lock:
-            jobs[job_id]["status"] = "transcribing"
-            jobs[job_id]["message"] = f"Transcribing speech with the Whisper {WHISPER_MODEL} model. This can take a while."
-        model = get_whisper_model()
-        segments_iter, info = model.transcribe(str(audio_path), vad_filter=True, beam_size=1)
-        transcript_segments = []
-        for seg in segments_iter:
-            transcript_segments.append({
-                "start": round(float(seg.start), 2),
-                "end": round(float(seg.end), 2),
-                "text": seg.text.strip()
-            })
-        transcript = " ".join(s["text"] for s in transcript_segments).strip()
-        with jobs_lock:
-            count = jobs[job_id]["clip_count"]
-            duration = jobs[job_id]["clip_duration_seconds"]
-        highlights = create_highlights(transcript_segments, count, duration)
-        with jobs_lock:
-            jobs[job_id].update({
-                "status": "analysis_complete",
-                "message": "Transcription and first-pass highlight suggestions are ready.",
-                "language": getattr(info, "language", None),
-                "duration_seconds": getattr(info, "duration", None),
-                "transcript": transcript,
-                "transcript_segments": transcript_segments,
-                "highlights": highlights
-            })
-    except Exception as exc:
-        with jobs_lock:
-            if job_id in jobs:
-                jobs[job_id]["status"] = "failed"
-                jobs[job_id]["message"] = str(exc)
-    finally:
-        try:
-            Path(video_path).unlink(missing_ok=True)
-        except Exception:
-            pass
-        try:
-            (WORK_DIR / f"{job_id}.wav").unlink(missing_ok=True)
-        except Exception:
-            pass
+;
+;if UseProxyAutoDiscovery is set to true, http_proxy or https_proxy or all_proxy and no_proxy are going to be looked up and used for all http calls
+DataCenterHint=default
+UseProxyAutoDiscovery=0
 
-@app.post("/api/jobs")
-async def create_job(
-    background_tasks: BackgroundTasks,
-    video: UploadFile = File(...),
-    clip_count: int = 5,
-    clip_duration: int = 30,
-):
-    if clip_count not in {3, 5, 10, 20}:
-        raise HTTPException(status_code=400, detail="Choose 3, 5, 10, or 20 clips.")
-    if clip_duration not in {15, 30, 45, 60, 90}:
-        raise HTTPException(status_code=400, detail="Choose a supported clip length.")
-
-    filename = Path(video.filename or "upload").name
-    suffix = Path(filename).suffix.lower()
-    if suffix not in ALLOWED_EXTENSIONS:
-        raise HTTPException(status_code=400, detail="Unsupported format. Upload MP4, MOV, M4V, WEBM, or MKV.")
-    if video.content_type and video.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(status_code=400, detail="The uploaded file does not appear to be a video.")
-
-    job_id = uuid.uuid4().hex
-    destination = UPLOAD_DIR / f"{job_id}{suffix}"
-    total = 0
-    try:
-        with destination.open("wb") as output:
-            while True:
-                chunk = await video.read(CHUNK_SIZE)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > MAX_UPLOAD_BYTES:
-                    destination.unlink(missing_ok=True)
-                    raise HTTPException(status_code=413, detail=f"File exceeds the application limit of {MAX_UPLOAD_BYTES // (1024*1024)} MB.")
-                output.write(chunk)
-    except HTTPException:
-        raise
-    except Exception:
-        destination.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail="Upload failed.")
-    finally:
-        await video.close()
-    if total == 0:
-        destination.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
-
-    with jobs_lock:
-        jobs[job_id] = {
-            "job_id": job_id, "status": "queued",
-            "original_filename": filename, "size_bytes": total,
-            "clip_count": clip_count, "clip_duration_seconds": clip_duration,
-            "message": "Video received. Processing will begin shortly."
-        }
-    background_tasks.add_task(process_video, job_id, str(destination))
-    return {"job_id": job_id, "status": "queued", "message": "Video uploaded. Transcription and highlight analysis have started."}
-
-@app.get("/api/jobs/{job_id}")
-async def get_job(job_id: str):
-    with jobs_lock:
-        job = jobs.get(job_id)
-        if not job:
-            raise HTTPException(status_code=404, detail="Job not found. Jobs are stored temporarily and reset when the service restarts.")
-        return dict(job)
