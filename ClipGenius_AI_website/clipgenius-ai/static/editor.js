@@ -1,7 +1,7 @@
 // The clip editor and the quick-post panel.
 import { groupWords, buildTimeline, draw, drawTitle, CAPTION_WIDTH, CAPTION_HEIGHT, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=3";
 
-import { trackSpeaker, panAt } from "/static/track.js?v=1";
+import { trackSpeaker, panAt } from "/static/track.js?v=2";
 
 const el = id => document.getElementById(id);
 const time = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");

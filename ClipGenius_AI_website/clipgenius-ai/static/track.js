@@ -120,11 +120,11 @@ export function panFormula(keys, start, end){
   const before = keys.filter(k => k.t <= start).pop();
   const points = [{ t: start, x: panAt(keys, start), jump: true, hold: before }, ...inside];
   const n = v => String(Math.round(v * 1e5) / 1e5);
-  return points.map((a, i) => {
+  return "(" + points.map((a, i) => {
     const b = points[i+1], from = a.t - start, slope = b && !b.jump ? (b.x - a.x) / 100 / (b.t - a.t) : 0;
     const when = b ? `gte(t,${n(from)})*lt(t,${n(b.t - start)})` : `gte(t,${n(from)})`;
     return `${when}*(${n(a.x / 100)}${slope ? `+(${n(slope)})*(t-${n(from)})` : ""})`;
-  }).join("+");
+  }).join("+") + ")";   // The brackets matter: the caller multiplies the whole formula.
 }
 
 // ---- Looking at the video ----
