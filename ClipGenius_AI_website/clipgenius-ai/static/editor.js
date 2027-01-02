@@ -123,30 +123,68 @@ export function openEditor(clip, file, duration, onSave){
   paint();
 }
 
-const PLACES = { TikTok: "https://www.tiktok.com/upload", YouTube: "https://www.youtube.com/upload", Instagram: "https://www.instagram.com/" };
-const THEN = {
-  TikTok: "choose the downloaded clip, paste the caption and post.",
-  YouTube: "choose the downloaded clip and paste the caption as the title. Vertical clips up to 3 minutes become Shorts.",
-  Instagram: "press Create (the plus), choose the downloaded clip and paste the caption. It posts as a Reel."
+const SITES = {
+  TikTok: { address: "https://www.tiktok.com/upload", steps: ["Choose the clip you just downloaded.", "Check the description box. If your caption is not there, click in it, clear it and paste.", "Press Post."] },
+  YouTube: { address: "https://www.youtube.com/upload", steps: ["Choose the clip you just downloaded.", "Check the title. It should come from the file name.", "Click in the description box and paste.", "Choose who can see it and publish. Vertical clips up to 3 minutes become Shorts."] },
+  Instagram: { address: "https://www.instagram.com/", steps: ["Press Create (the plus) and choose the clip you just downloaded.", "On the last screen, click in the caption box and paste.", "Press Share. It posts as a Reel."] }
 };
+const COMMON = new Set("about after again always because before being could doing every everybody everything first going gonna having heard here's itself little maybe might never nobody nothing other people really right should since something still their there these thing things think those though through today totally under until using wanted where which while without would years you're they're that's what's didn't doesn't wasn't couldn't started another around".split(" "));
 
-export function openPost(clip, blob, filename, save){
-  const box = el("post"), caption = el("postText"), note = el("postNote");
-  caption.value = (clip.hook || clip.title || "").replace(/…$/, "") + (clip.postTag ?? " #shorts #fyp");
-  note.textContent = "";
-  const file = new File([blob], filename, { type: "video/mp4" });
-  const canShare = !!navigator.canShare?.({ files: [file] });
-  el("postShare").hidden = !canShare;
+// A few hashtags from the longer words used most in the clip.
+export function suggestTags(words){
+  const count = new Map();
+  for(const w of words){
+    const t = w.text.toLowerCase().replace(/’/g, "'").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if(t.length >= 5 && !COMMON.has(t) && /^[\p{L}\p{N}]+$/u.test(t)) count.set(t, (count.get(t) || 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 4).map(([t]) => "#" + t);
+}
+
+// Upload pages often start with the file name as the caption, so the name carries it.
+export function fileNameFor(text){
+  const name = text.replace(/[<>:"\/\\|?*\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 140).replace(/[. ]+$/, "");
+  return (name || "clip") + ".mp4";
+}
+
+// Copies straight away, before a new tab takes the focus.
+function copyNow(text, box){
+  const area = document.createElement("textarea");
+  area.value = text; area.style.cssText = "position:fixed;opacity:0";
+  box.appendChild(area); area.select();
+  let ok = false;
+  try{ ok = document.execCommand("copy"); }catch(_){}
+  area.remove();
+  if(!ok) navigator.clipboard?.writeText(text).catch(() => {});
+  return ok || !!navigator.clipboard;
+}
+
+export function openPost(clip, blob, save){
+  const box = el("post"), title = el("postTitle"), text = el("postText"), guide = el("postGuide"), note = el("postNote");
+  const said = clip.words.filter(w => inRange(w, clip));
+  const saved = clip.post || { title: (clip.hook || clip.title || "").replace(/…$/, ""), text: [...suggestTags(said), "#shorts", "#fyp"].join(" ") };
+  title.value = saved.title; text.value = saved.text;
+  title.oninput = text.oninput = () => { clip.post = { title: title.value, text: text.value }; guide.hidden = true; };
+  guide.hidden = true; note.textContent = "";
+  const both = () => [title.value.trim(), text.value.trim()].filter(Boolean).join(" ");
+
+  const sample = new File([blob], "clip.mp4", { type: "video/mp4" });
+  el("postShare").hidden = !navigator.canShare?.({ files: [sample] });
   el("postShare").onclick = async () => {
-    navigator.clipboard?.writeText(caption.value).catch(() => {});
-    try{ await navigator.share({ files: [file], text: caption.value }); }
+    copyNow(both(), box);
+    try{ await navigator.share({ files: [new File([blob], fileNameFor(both()), { type: "video/mp4" })], text: both() }); }
     catch(e){ if(e.name !== "AbortError") note.textContent = "Sharing is not available here. Use a button below instead."; }
   };
-  for(const [site, address] of Object.entries(PLACES)) el("post" + site).onclick = () => {
-    const copied = navigator.clipboard ? navigator.clipboard.writeText(caption.value).then(() => true, () => false) : Promise.resolve(false);
-    save();
-    window.open(address, "_blank", "noopener");
-    copied.then(ok => { note.textContent = "Clip downloaded" + (ok ? " and caption copied" : ". Copy the caption above") + ". In the " + site + " tab, " + THEN[site]; });
+  for(const [site, { address, steps }] of Object.entries(SITES)) el("post" + site).onclick = () => {
+    const words = site === "YouTube" ? text.value.trim() : both();
+    save(fileNameFor(site === "YouTube" ? title.value : both()));
+    const copied = copyNow(words, box);
+    el("postDone").textContent = "Clip downloaded" + (copied ? " and " + (site === "YouTube" ? "description" : "caption") + " copied." : ". Copy the text above yourself.");
+    el("postSteps").replaceChildren(...steps.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+    const go = el("postGo");
+    go.href = address; go.textContent = "Open " + site;
+    go.onclick = () => { copyNow(words, box); };
+    guide.hidden = false;
+    guide.scrollIntoView({ block: "nearest" });
   };
   el("postClose").onclick = () => box.close();
   box.showModal();

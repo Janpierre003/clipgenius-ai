@@ -36,11 +36,11 @@ button:disabled{opacity:.55;cursor:wait}
 .link{display:flex;gap:10px}
 .link input{flex:1;min-width:0;border:1px solid #39496c;background:#0c1428;color:#f6f8ff;border-radius:11px;padding:13px}
 .link button{width:auto;margin:0;padding:13px 20px}
-#help{margin-top:12px;background:#171e38;border:1px solid #3c4771;border-radius:12px;padding:14px 16px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
-#help strong{display:block;font-size:15px}
-#help ol{margin:8px 0;padding-left:22px}
-#help a{display:inline-block;margin:4px 0 10px;padding:9px 14px;border-radius:9px;background:#4b5bff;color:#fff;text-decoration:none;font-weight:650}
-#help p{margin:0;color:#b9c4dd}
+#help,.guide{margin-top:12px;background:#171e38;border:1px solid #3c4771;border-radius:12px;padding:14px 16px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+#help strong,.guide strong{display:block;font-size:15px}
+#help ol,.guide ol{margin:8px 0;padding-left:22px}
+#help a,.guide a{display:inline-block;margin:4px 0 10px;padding:9px 14px;border-radius:9px;background:#4b5bff;color:#fff;text-decoration:none;font-weight:650}
+#help p,.guide p{margin:0;color:#b9c4dd}
 .note{font-size:13px;color:#9eacc8;line-height:1.55;margin:18px 0 0}
 .pill{display:inline-block;border:1px solid #39496c;border-radius:999px;padding:5px 10px;color:#c7d2ee;font-size:12px;margin:12px 5px 0 0}
 .actions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -153,10 +153,16 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
 </dialog>
 <dialog id="post" aria-labelledby="postHeading">
  <h2 id="postHeading">Post this clip</h2>
- <label for="postText">Caption</label><textarea id="postText" rows="3"></textarea>
+ <label for="postTitle">Title</label><input id="postTitle" type="text" maxlength="100">
+ <label for="postText">Description and hashtags</label><textarea id="postText" rows="3"></textarea>
  <div class="buttons"><button id="postShare" type="button">Share to an app…</button></div>
  <div class="buttons"><button id="postTikTok" type="button">TikTok</button><button id="postYouTube" type="button">YouTube Shorts</button><button id="postInstagram" type="button">Instagram Reels</button></div>
- <p class="note">Each button downloads the clip, copies the caption and opens the upload page. You press Post yourself.</p>
+ <div id="postGuide" class="guide" hidden>
+  <strong id="postDone" role="status"></strong>
+  <ol id="postSteps"></ol>
+  <p>To paste: press Ctrl + V (Cmd + V on a Mac), or press and hold on a phone.</p>
+  <a id="postGo" target="_blank" rel="noopener noreferrer"></a>
+ </div>
  <p id="postNote" class="status" role="status" aria-live="polite"></p>
  <div class="buttons"><button id="postClose" type="button" class="quiet">Close</button></div>
 </dialog>
@@ -164,7 +170,7 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
 import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=2";
 import { RATE, rms, splitPieces, liveliest, startPool } from "/static/speech.js?v=1";
 import { makeCaptionFiles, makeTitleFile, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=3";
-import { openEditor, openPost } from "/static/editor.js?v=4";
+import { openEditor, openPost } from "/static/editor.js?v=5";
 import { trackSpeaker, panFormula } from "/static/track.js?v=2";
 import { readLink } from "/static/links.js?v=2";
 const el = id => document.getElementById(id);
@@ -270,7 +276,7 @@ function addResult(blob, filename, clip, source){
       }
     });
   };
-  post.onclick = () => { video.pause(); openPost(clip, blob, filename, () => a.click()); };
+  post.onclick = () => { video.pause(); openPost(clip, blob, name => { const link = document.createElement("a"); link.href = url; link.download = name; link.click(); }); };
   actions.append(edit, post, a);
   card.append(video, title, why, actions);
   show();
