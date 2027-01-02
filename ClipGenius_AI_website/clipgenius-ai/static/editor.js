@@ -1,5 +1,5 @@
 // The clip editor and the quick-post panel.
-import { groupWords, buildTimeline, draw, drawTitle, CAPTION_WIDTH, CAPTION_HEIGHT, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=2";
+import { groupWords, buildTimeline, draw, drawTitle, CAPTION_WIDTH, CAPTION_HEIGHT, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=3";
 
 const el = id => document.getElementById(id);
 const time = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");
@@ -82,6 +82,7 @@ export function openEditor(clip, file, duration, onSave){
   el("edColour").value = d.colour; el("edColour").onchange = e => { d.colour = e.target.value; refresh(); };
   el("edHeight").value = d.captionY; el("edHeight").oninput = e => { d.captionY = Number(e.target.value); };
   el("edFraming").value = d.framing; el("edFraming").onchange = e => { d.framing = e.target.value; refresh(); };
+  el("edQuality").value = d.quality; el("edQuality").onchange = e => { d.quality = e.target.value; };
   el("edCrop").value = d.cropX; el("edCrop").oninput = e => { d.cropX = Number(e.target.value); refresh(); };
 
   close = () => {

@@ -109,6 +109,10 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
    <label for="framing">7. Framing</label>
    <select id="framing"><option value="fill" selected>Fill the screen (crops the sides)</option><option value="fit">Show whole picture, blurred background</option></select>
   </div>
+  <div>
+   <label for="quality">8. Video quality</label>
+   <select id="quality"><option value="720">720p (fastest)</option><option value="1080" selected>1080p full HD</option><option value="1080s">1080p sharpened (for soft or older videos)</option></select>
+  </div>
  </div>
  <button id="create">Create my clips</button>
  <div id="status" role="status" aria-live="polite">Ready. Choose a video to begin.</div>
@@ -132,6 +136,8 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
    <label for="edFraming">Framing</label>
    <select id="edFraming"><option value="fill">Fill the screen</option><option value="fit">Whole picture, blurred background</option></select>
    <div id="edCropRow"><label for="edCrop">Move the picture left or right</label><input id="edCrop" type="range" min="0" max="100" step="1"></div>
+   <label for="edQuality">Video quality</label>
+   <select id="edQuality"><option value="720">720p (fastest)</option><option value="1080">1080p full HD</option><option value="1080s">1080p sharpened (for soft or older videos)</option></select>
    <label for="edColour">Caption colour</label>
    <select id="edColour"><option value="#ffe600">Yellow highlight</option><option value="#3dff7a">Green highlight</option><option value="#c79bff">Purple highlight</option><option value="">No captions</option></select>
    <div id="edCaptionRow">
@@ -154,14 +160,15 @@ dialog input[type=range]{width:100%;accent-color:#8b7bff}
 </dialog>
 <script type="module">
 import { pickFromSpeech, pickFromLoudness, pickEvenly } from "/static/highlights.js?v=1";
-import { makeCaptionFiles, makeTitleFile, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=2";
-import { openEditor, openPost } from "/static/editor.js?v=1";
+import { makeCaptionFiles, makeTitleFile, TITLE_Y, TITLE_SECONDS } from "/static/captions.js?v=3";
+import { openEditor, openPost } from "/static/editor.js?v=2";
 import { readLink } from "/static/links.js?v=2";
 const el = id => document.getElementById(id);
 let engine = null;
 let busy = false;
 let phase = "";
 let report = text => setStatus(text);   // Where progress is shown.
+let sourceSize = null;   // Width and height of the chosen video.
 let heard = null;   // Last transcript, so changing settings does not mean listening again.
 const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024;
 const INPUT_DIR = "/input";
@@ -209,6 +216,7 @@ function getDuration(file){
     video.preload = "metadata";
     video.onloadedmetadata = () => {
       const d = video.duration;
+      sourceSize = [video.videoWidth, video.videoHeight];
       URL.revokeObjectURL(url);
       if(Number.isFinite(d) && d > 0) resolve(d);
       else reject(new Error("The browser could not read this video's duration."));
@@ -268,9 +276,9 @@ function addResult(blob, filename, clip, source){
 // Makes one finished video from a clip's settings.
 async function renderClip(ff, input, clip){
   const folder = "/overlay", output = "finished.mp4", files = [];
-  const captions = clip.colour && clip.words.length ? await makeCaptionFiles(clip.words, clip, clip.colour, folder) : null;
+  const captions = clip.colour && clip.words.length ? await makeCaptionFiles(clip.words, clip, clip.colour, folder, scaleOf(clip)) : null;
   if(captions) files.push(...captions);
-  if(clip.hook) files.push(await makeTitleFile(clip.hook, folder + "/title.png"));
+  if(clip.hook) files.push(await makeTitleFile(clip.hook, folder + "/title.png", scaleOf(clip)));
   const written = [];
   try{
     if(files.length){
@@ -351,21 +359,25 @@ async function listen(ff, input, duration, language, wantWords){
   return { words, loudness, speechError };
 }
 
+const scaleOf = clip => clip.quality === "720" ? 1 : 1.5;
+
 function renderArgs(input, clip, output, captionList, title){
   const length = (clip.end - clip.start).toFixed(3);
+  const k = scaleOf(clip), W = 720 * k, H = 1280 * k;
+  const sharpen = clip.quality === "1080s" ? ",unsharp=5:5:0.8:3:3:0" : "";
   let graph = clip.framing === "fit"
-    ? "[0:v:0]split[a][b];[a]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=5,scale=720:1280,setsar=1[bg];[b]scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30[v]"
-    : "[0:v:0]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280:(iw-720)*" + (clip.cropX / 100) + ":(ih-1280)/2,setsar=1,fps=30[v]";
+    ? `[0:v:0]fps=30,split[a][b];[a]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=5,scale=${W}:${H},setsar=1[bg];[b]scale=${W}:${H}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos${sharpen},setsar=1[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[v]`
+    : `[0:v:0]fps=30,scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H}:(iw-${W})*${clip.cropX / 100}:(ih-${H})/2${sharpen},setsar=1[v]`;
   const extra = [];
   let last = "[v]", n = 1;
-  if(captionList){ extra.push("-f", "concat", "-safe", "0", "-i", captionList); graph += `;[${n++}:v]format=rgba[c];${last}[c]overlay=0:${clip.captionY}[vc]`; last = "[vc]"; }
-  if(title){ extra.push("-i", title); graph += `;[${n++}:v]format=rgba[t];${last}[t]overlay=0:${TITLE_Y}:enable='lt(t,${TITLE_SECONDS})'[vt]`; last = "[vt]"; }
+  if(captionList){ extra.push("-f", "concat", "-safe", "0", "-i", captionList); graph += `;[${n++}:v]format=rgba[c];${last}[c]overlay=0:${clip.captionY * k}[vc]`; last = "[vc]"; }
+  if(title){ extra.push("-i", title); graph += `;[${n++}:v]format=rgba[t];${last}[t]overlay=0:${TITLE_Y * k}:enable='lt(t,${TITLE_SECONDS})'[vt]`; last = "[vt]"; }
   graph += `;${last}format=yuv420p[out]`;
   return [
     "-ss", clip.start.toFixed(3), "-t", length, "-i", input, ...extra,
     "-filter_complex", graph, "-map", "[out]", "-map", "0:a:0?", "-t", length,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
-    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output
+    "-c:v", "libx264", ...(k === 1 ? ["-preset", "ultrafast", "-crf", "24"] : ["-preset", "superfast", "-crf", "21"]),
+    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output
   ];
 }
 
@@ -483,9 +495,10 @@ el("create").addEventListener("click", async () => {
     if(!clips.length) clips = pickEvenly(settings);
     if(clips.length < requestedCount) notes.push("Only " + clips.length + " separate clip(s) of this length fit this video.");
 
+    if(el("quality").value !== "720" && sourceSize && Math.min(...sourceSize) < 700) notes.push("Your video is only " + sourceSize.join(" x ") + ", so the clips will still look a bit soft. Use the highest quality original you have.");
     const source = { file, duration, name: inputName };
     for(let i = 0; i < clips.length; i++){
-      const clip = { ...clips[i], words: sound?.words || [], colour, framing: el("framing").value, cropX: 50, captionY: 800, hook: "" };
+      const clip = { ...clips[i], words: sound?.words || [], colour, framing: el("framing").value, quality: el("quality").value, cropX: 50, captionY: 800, hook: "" };
       phase = "Making clip " + (i+1) + " of " + clips.length + "…";
       setStatus(phase);
       addResult(await renderClip(ff, input, clip), "clipgenius-clip-" + (i+1) + ".mp4", clip, source);

@@ -111,22 +111,26 @@ export function drawTitle(ctx, text){
   lines.forEach((l, i) => ctx.fillText(l, (CAPTION_WIDTH - ctx.measureText(l).width) / 2, top + (i + 0.52) * row));
 }
 
-export async function makeTitleFile(text, path){
+// scale is 1 for 720p video and 1.5 for 1080p, so the text is drawn sharp at either size.
+export async function makeTitleFile(text, path, scale = 1){
   const canvas = document.createElement("canvas");
-  canvas.width = CAPTION_WIDTH; canvas.height = TITLE_HEIGHT;
-  drawTitle(canvas.getContext("2d"), text);
+  canvas.width = CAPTION_WIDTH * scale; canvas.height = TITLE_HEIGHT * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  drawTitle(ctx, text);
   const blob = await new Promise(done => canvas.toBlob(done, "image/png"));
   return { path, data: new Uint8Array(await blob.arrayBuffer()) };
 }
 
 // Returns the images plus an ffmpeg "concat" playlist that times them.
-export async function makeCaptionFiles(words, clip, colour, folder){
+export async function makeCaptionFiles(words, clip, colour, folder, scale = 1){
   const timeline = buildTimeline(words, clip.start, clip.end);
   if(!timeline.some(t => t.group)) return null;
   const canvas = document.createElement("canvas");
-  canvas.width = CAPTION_WIDTH;
-  canvas.height = CAPTION_HEIGHT;
+  canvas.width = CAPTION_WIDTH * scale;
+  canvas.height = CAPTION_HEIGHT * scale;
   const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
   const files = [];
   let list = "ffconcat version 1.0\n", blank = null, last = "";
   for(const item of timeline){
